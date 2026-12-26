@@ -1,109 +1,34 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
+import SectionTabs from '../components/SectionTabs';
 import { getAuditLog } from '../data/repo';
-import type { AuditEntry, Role } from '../types';
+import type { AuditEntry } from '../types';
 
-const ROLE_OPTIONS: Array<'All' | Role> = ['All', 'User', 'Provider', 'Admin'];
-const ENTITY_OPTIONS: Array<'All' | AuditEntry['entityType']> = [
-  'All',
-  'Request',
-  'Role',
-  'System',
-  'AI',
+const ADMIN_TABS = [
+  { label: 'Overrides', to: '/admin' },
+  { label: 'Outcomes', to: '/outcomes' },
+  { label: 'Audit', to: '/audit' },
 ];
-
-function formatTimestamp(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toISOString().replace('T', ' ').slice(0, 19) + 'Z';
-}
 
 export default function Audit() {
   const [entries, setEntries] = useState<AuditEntry[]>(() => getAuditLog());
-  const [roleFilter, setRoleFilter] = useState<'All' | Role>('All');
-  const [entityFilter, setEntityFilter] = useState<'All' | AuditEntry['entityType']>('All');
 
   useEffect(() => {
-    const refresh = () => setEntries(getAuditLog());
-    window.addEventListener('storage', refresh);
-    window.addEventListener('zlt-role-change', refresh);
-    window.addEventListener('zlt-data-change', refresh);
+    const sync = () => setEntries(getAuditLog());
+    window.addEventListener('zlt-role-change', sync);
+    window.addEventListener('zlt-data-change', sync);
+    window.addEventListener('storage', sync);
     return () => {
-      window.removeEventListener('storage', refresh);
-      window.removeEventListener('zlt-role-change', refresh);
-      window.removeEventListener('zlt-data-change', refresh);
+      window.removeEventListener('zlt-role-change', sync);
+      window.removeEventListener('zlt-data-change', sync);
+      window.removeEventListener('storage', sync);
     };
   }, []);
 
-  const filtered = useMemo(() => {
-    return entries.filter((entry) => {
-      if (roleFilter !== 'All' && entry.role !== roleFilter) return false;
-      if (entityFilter !== 'All' && entry.entityType !== entityFilter) return false;
-      return true;
-    });
-  }, [entries, roleFilter, entityFilter]);
-
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-neutral-300 pb-3">
-        <h1 className="text-xl font-semibold text-black">Audit Log</h1>
-        <div className="flex items-center gap-2">
-          <span className="border border-neutral-300 bg-neutral-100 px-2 py-1 text-xs text-neutral-700">
-            Entries: {filtered.length} / {entries.length}
-          </span>
-          <button
-            type="button"
-            onClick={() => setEntries(getAuditLog())}
-            className="border border-neutral-900 bg-white px-2.5 py-1 text-xs text-black hover:bg-neutral-200"
-          >
-            [Refresh]
-          </button>
-        </div>
-      </div>
+      <h1 className="text-2xl font-semibold text-black">Audit</h1>
 
-      <div className="flex flex-wrap items-end gap-4 border border-neutral-300 bg-neutral-100 p-3">
-        <label className="flex flex-col gap-1 text-xs text-neutral-700">
-          Role
-          <select
-            value={roleFilter}
-            onChange={(e) => setRoleFilter(e.target.value as 'All' | Role)}
-            className="border border-neutral-400 bg-white px-2 py-1.5 text-sm text-black"
-          >
-            {ROLE_OPTIONS.map((r) => (
-              <option key={r} value={r}>
-                {r}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label className="flex flex-col gap-1 text-xs text-neutral-700">
-          Entity Type
-          <select
-            value={entityFilter}
-            onChange={(e) =>
-              setEntityFilter(e.target.value as 'All' | AuditEntry['entityType'])
-            }
-            className="border border-neutral-400 bg-white px-2 py-1.5 text-sm text-black"
-          >
-            {ENTITY_OPTIONS.map((et) => (
-              <option key={et} value={et}>
-                {et}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <button
-          type="button"
-          onClick={() => {
-            setRoleFilter('All');
-            setEntityFilter('All');
-          }}
-          className="border border-neutral-900 bg-white px-3 py-1.5 text-xs text-black hover:bg-neutral-200"
-        >
-          [Clear Filters]
-        </button>
-      </div>
+      <SectionTabs tabs={ADMIN_TABS} />
 
       <div className="overflow-x-auto border border-neutral-300 bg-white">
         <table className="w-full border-collapse text-left text-sm">
@@ -119,36 +44,34 @@ export default function Audit() {
             </tr>
           </thead>
           <tbody>
-            {filtered.length === 0 ? (
+            {entries.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-3 py-6 text-center text-neutral-500">
-                  No audit entries match current filters.
+                <td colSpan={7} className="px-3 py-6 text-center text-neutral-600">
+                  No entries.
                 </td>
               </tr>
             ) : (
-              filtered.map((entry) => (
-                <tr key={entry.id} className="border-t border-neutral-200">
+              entries.map((e) => (
+                <tr key={e.id} className="border-t border-neutral-200">
                   <td className="border-r border-neutral-200 px-3 py-2 font-mono text-xs text-neutral-700 whitespace-nowrap">
-                    {formatTimestamp(entry.timestamp)}
+                    {e.timestamp.replace('T', ' ').slice(0, 19)}
                   </td>
-                  <td className="border-r border-neutral-200 px-3 py-2 text-neutral-900">
-                    {entry.actor}
+                  <td className="border-r border-neutral-200 px-3 py-2 text-black whitespace-nowrap">
+                    {e.actor}
                   </td>
-                  <td className="border-r border-neutral-200 px-3 py-2">
-                    <span className="border border-neutral-400 bg-neutral-100 px-2 py-0.5 text-xs text-black">
-                      {entry.role}
-                    </span>
+                  <td className="border-r border-neutral-200 px-3 py-2 text-xs text-neutral-700 whitespace-nowrap">
+                    {e.role}
                   </td>
-                  <td className="border-r border-neutral-200 px-3 py-2 font-mono text-xs text-black">
-                    {entry.action}
+                  <td className="border-r border-neutral-200 px-3 py-2 font-mono text-xs text-black whitespace-nowrap">
+                    {e.action}
                   </td>
-                  <td className="border-r border-neutral-200 px-3 py-2 text-neutral-700">
-                    {entry.entityType}
+                  <td className="border-r border-neutral-200 px-3 py-2 text-xs text-neutral-700 whitespace-nowrap">
+                    {e.entityType}
                   </td>
-                  <td className="border-r border-neutral-200 px-3 py-2 font-mono text-xs text-neutral-700">
-                    {entry.entityId}
+                  <td className="border-r border-neutral-200 px-3 py-2 font-mono text-xs text-black whitespace-nowrap">
+                    {e.entityId}
                   </td>
-                  <td className="px-3 py-2 text-neutral-900">{entry.summary}</td>
+                  <td className="px-3 py-2 text-neutral-900">{e.summary}</td>
                 </tr>
               ))
             )}

@@ -239,7 +239,7 @@ export function attachAiSuggestion(
         actor: 'AI Suggestion Engine',
         role,
         status: 'AI Suggested',
-        note: `Attached ${suggestion.mode} suggestion; never auto-approves.`,
+        note: `Attached ${suggestion.mode} suggestion.`,
       },
     ],
   };
@@ -252,7 +252,7 @@ export function attachAiSuggestion(
     action: 'AI_SUGGESTION_ATTACHED',
     entityType: 'AI',
     entityId: id,
-    summary: `Attached ${suggestion.mode} AI suggestion to ${id} (awaiting User confirmation)`,
+    summary: `Attached ${suggestion.mode} suggestion to ${id}`,
   });
   return updated;
 }
@@ -364,6 +364,55 @@ export function providerDecision(
   return updated;
 }
 
+export function adminCompleteRequest(id: string, note?: string): AlignmentRequest {
+  const role = getRole();
+  if (role !== 'Admin') {
+    throw new Error('Only Admin can complete an accepted request.');
+  }
+
+  const requests = getRequests();
+  const idx = requests.findIndex((r) => r.id === id);
+  if (idx === -1) {
+    throw new Error(`Request not found: ${id}`);
+  }
+
+  const current = requests[idx];
+  if (current.status !== 'Provider Accepted') {
+    throw new Error('Request must be Provider Accepted before completion.');
+  }
+
+  const now = new Date().toISOString();
+  const trimmedNote = note?.trim() || 'Marked Completed.';
+  const updated: AlignmentRequest = {
+    ...current,
+    status: 'Completed',
+    updatedAt: now,
+    timeline: [
+      ...current.timeline,
+      {
+        id: nextId('ev'),
+        timestamp: now,
+        actor: 'Admin',
+        role: 'Admin',
+        status: 'Completed',
+        note: trimmedNote,
+      },
+    ],
+  };
+
+  requests[idx] = updated;
+  writeJson(STORAGE_KEYS.requests, requests);
+  logAudit({
+    actor: 'Admin',
+    role: 'Admin',
+    action: 'REQUEST_COMPLETED',
+    entityType: 'Request',
+    entityId: id,
+    summary: `Completed ${id}: ${trimmedNote}`,
+  });
+  return updated;
+}
+
 export function adminOverrideStatus(
   id: string,
   nextStatus: RequestStatus,
@@ -371,7 +420,12 @@ export function adminOverrideStatus(
 ): AlignmentRequest {
   const role = getRole();
   if (role !== 'Admin') {
-    throw new Error('Only the Admin role can override request status.');
+    throw new Error('Only Admin can override request status.');
+  }
+
+  const trimmedNote = note.trim();
+  if (!trimmedNote) {
+    throw new Error('Reason is required.');
   }
 
   const requests = getRequests();
@@ -382,7 +436,6 @@ export function adminOverrideStatus(
 
   const current = requests[idx];
   const now = new Date().toISOString();
-  const trimmedNote = note.trim() || `Admin overrode status from ${current.status} to ${nextStatus}.`;
   const updated: AlignmentRequest = {
     ...current,
     status: nextStatus,

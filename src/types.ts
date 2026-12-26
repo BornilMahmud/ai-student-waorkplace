@@ -12,7 +12,8 @@ export type AiMode = 'live' | 'Offline estimate';
 
 export interface TraceStep {
   step: string;
-  detail: string;
+  source: string;
+  result: string;
   durationMs: number;
 }
 

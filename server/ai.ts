@@ -27,6 +27,18 @@ export function getGeminiConfig(): { apiKey: string | null; model: string } {
   };
 }
 
+function asString(val: unknown, fallback = ''): string {
+  if (typeof val === 'string') {
+    const t = val.trim();
+    return t.length > 0 ? t : fallback;
+  }
+  return fallback;
+}
+
+function asArray<T = unknown>(val: unknown): T[] {
+  return Array.isArray(val) ? (val as T[]) : [];
+}
+
 function isStringArray(val: unknown): val is string[] {
   return Array.isArray(val) && val.every((item) => typeof item === 'string');
 }
@@ -35,18 +47,8 @@ function isNonEmptyString(val: unknown): val is string {
   return typeof val === 'string' && val.trim().length > 0;
 }
 
-function asString(val: unknown, fallback: string): string {
-  if (typeof val !== 'string') return fallback;
-  const trimmed = val.trim();
-  return trimmed.length > 0 ? trimmed : fallback;
-}
-
-function asArray<T>(val: unknown): T[] {
-  return Array.isArray(val) ? (val as T[]) : [];
-}
-
 function redactSecrets(message: string): string {
-  return message.replace(/([?&]key=)[^&\s]+/gi, '$1[REDACTED]');
+  return message.replace(/key=[^&\s]+/gi, 'key=[REDACTED]');
 }
 
 function extractJsonText(raw: string): string {
@@ -69,8 +71,9 @@ async function callGeminiJson<T>(
 
   if (!apiKey) {
     trace.push({
-      step: 'Check Credentials',
-      detail: 'GEMINI_API_KEY not configured; routing to deterministic Offline estimate.',
+      step: 'Model call',
+      source: 'env',
+      result: 'No API key; using Offline estimate',
       durationMs: 1,
     });
     return { error: 'missing_api_key', trace };
@@ -102,8 +105,9 @@ async function callGeminiJson<T>(
 
     if (!response.ok) {
       trace.push({
-        step: 'Gemini REST Call',
-        detail: `HTTP ${response.status} from ${model}; falling back to Offline estimate.`,
+        step: 'Model call',
+        source: model,
+        result: `HTTP ${response.status}; fallback`,
         durationMs: elapsed,
       });
       return { error: `http_${response.status}`, trace };
@@ -118,8 +122,9 @@ async function callGeminiJson<T>(
     const text = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
     if (!text) {
       trace.push({
-        step: 'Parse Response',
-        detail: 'Empty candidate text from Gemini; falling back to Offline estimate.',
+        step: 'Parse response',
+        source: model,
+        result: 'Empty response; fallback',
         durationMs: elapsed,
       });
       return { error: 'empty_response', trace };
@@ -129,26 +134,24 @@ async function callGeminiJson<T>(
     const validateStart = Date.now();
     if (!validator(parsed)) {
       trace.push({
-        step: 'Gemini REST Call',
-        detail: `Model ${model} responded.`,
-        durationMs: elapsed,
-      });
-      trace.push({
-        step: 'Schema Validation',
-        detail: 'Response failed JSON schema validation; falling back to Offline estimate.',
-        durationMs: Date.now() - validateStart,
+        step: 'Validate JSON',
+        source: 'Schema check',
+        result: 'Invalid schema; fallback',
+        durationMs: Math.max(1, Date.now() - validateStart),
       });
       return { error: 'invalid_schema', trace };
     }
 
     trace.push({
-      step: 'Gemini REST Call',
-      detail: `Model ${model} returned valid JSON payload.`,
+      step: 'Model call',
+      source: model,
+      result: 'Valid JSON received',
       durationMs: elapsed,
     });
     trace.push({
-      step: 'Schema Validation',
-      detail: 'Output passed strict structural validation.',
+      step: 'Validate JSON',
+      source: 'Schema check',
+      result: 'Passed',
       durationMs: Math.max(1, Date.now() - validateStart),
     });
 
@@ -156,11 +159,11 @@ async function callGeminiJson<T>(
   } catch (err) {
     const elapsed = Date.now() - startCall;
     const isAbort = err instanceof Error && err.name === 'AbortError';
+    const safeMsg = err instanceof Error ? redactSecrets(err.message) : 'unknown';
     trace.push({
-      step: 'Gemini REST Call',
-      detail: isAbort
-        ? `Timed out after ${REQUEST_TIMEOUT_MS}ms; falling back to Offline estimate.`
-        : `Request error (${redactSecrets(err instanceof Error ? err.message : 'unknown')}); falling back to Offline estimate.`,
+      step: 'Model call',
+      source: model,
+      result: isAbort ? `Timeout (${REQUEST_TIMEOUT_MS}ms); fallback` : `Error (${safeMsg}); fallback`,
       durationMs: elapsed,
     });
     return { error: isAbort ? 'timeout' : 'network_error', trace };
@@ -178,20 +181,19 @@ export async function runPlanner(input: {
   const generatedAt = new Date().toISOString();
   const programName = asString(input.programName, 'Applied AI Engineering');
   const targetRole = asString(input.targetRole, 'AI Systems Engineer');
-  const focusNotes = asString(input.focusNotes, 'Close top employer-reported technical gaps.');
-  const inputSkills = asArray<{ name?: unknown; gap?: unknown; priorityScore?: unknown }>(
-    input.skills
-  ).filter((s): s is { name: string; gap?: number; priorityScore?: number } => {
-    return Boolean(s && typeof s === 'object' && typeof s.name === 'string' && s.name.trim().length > 0);
-  });
+  const focusNotes = asString(input.focusNotes, 'Close highest-priority skill gaps.');
+  const skills = asArray<{ name?: unknown; gap?: unknown; priorityScore?: unknown }>(input.skills)
+    .filter((s): s is { name: string; gap?: number; priorityScore?: number } =>
+      Boolean(s && typeof s === 'object' && typeof s.name === 'string')
+    );
 
   const prompt = [
     'Return strict JSON only with keys: overview (string), phases (array of { phase: string, focus: string, deliverables: string[], weeks: number }), skillsToAdd (string[]).',
     `Program: ${programName}`,
     `Target role: ${targetRole}`,
     `Focus notes: ${focusNotes}`,
-    `Context skills: ${JSON.stringify(inputSkills)}`,
-    'Produce 4 implementation phases totaling 12-16 weeks and 3-5 concrete skillsToAdd.',
+    `Context skills: ${JSON.stringify(skills)}`,
+    'Produce 4 phases totaling exactly 12 weeks and 3-5 skillsToAdd.',
   ].join('\n');
 
   const isValid = (
@@ -223,8 +225,9 @@ export async function runPlanner(input: {
       mode: 'live',
       trace: [
         {
-          step: 'Load Program Context',
-          detail: `Loaded curriculum context for ${programName} targeting ${targetRole}.`,
+          step: 'Load context',
+          source: 'Seed data',
+          result: `${programName} / ${targetRole}`,
           durationMs: 2,
         },
         ...liveResult.trace,
@@ -233,7 +236,7 @@ export async function runPlanner(input: {
     };
   }
 
-  const candidateSkills = inputSkills
+  const candidateSkills = skills
     .slice()
     .sort((a, b) => (Number(b.priorityScore ?? b.gap ?? 0) || 0) - (Number(a.priorityScore ?? a.gap ?? 0) || 0))
     .slice(0, 4)
@@ -250,46 +253,30 @@ export async function runPlanner(input: {
         ];
 
   return {
-    overview: `14-week curriculum alignment plan for ${programName} to prepare graduates for ${targetRole} roles. Focus: ${focusNotes}`,
+    overview: `12-week roadmap for ${programName} targeting ${targetRole}. ${focusNotes}`,
     phases: [
       {
-        phase: 'Phase 1: Gap Audit & Spec',
-        focus: 'Baseline syllabus coverage against DOC-01 employer competencies and DOC-06 scoring.',
-        deliverables: [
-          'Module-to-skill coverage matrix',
-          'Priority gap list signed off by faculty lead',
-          'Alignment request drafted for accreditation review',
-        ],
+        phase: 'Weeks 1-2: Audit',
+        focus: 'Map current modules to target employer skills.',
+        deliverables: ['Skill coverage matrix', 'Priority gap list'],
         weeks: 2,
       },
       {
-        phase: 'Phase 2: Core Module Design',
-        focus: `Draft lab and assessment specs covering ${skillsToAdd.slice(0, 2).join(' and ')}.`,
-        deliverables: [
-          'Updated syllabus modules and credit mapping',
-          'Hands-on lab starter repositories',
-          'Grading rubrics tied to employer standards',
-        ],
+        phase: 'Weeks 3-6: Core Labs',
+        focus: `Build applied modules for ${skillsToAdd.slice(0, 2).join(' and ')}.`,
+        deliverables: ['Updated syllabus units', 'Hands-on lab repositories', 'Grading rubrics'],
         weeks: 4,
       },
       {
-        phase: 'Phase 3: Safety & Production Labs',
-        focus: `Integrate ${skillsToAdd.slice(2).join(' and ') || 'production evaluation & governance'} into capstone delivery.`,
-        deliverables: [
-          'Evaluation harness and automated test benchmarks',
-          'Deployment checklist covering Cloud IAM & safety checks',
-          'Industry mentor review packet',
-        ],
-        weeks: 5,
+        phase: 'Weeks 7-9: Safety & Ops',
+        focus: `Integrate ${skillsToAdd.slice(2).join(' and ') || 'evaluation and safety'}.`,
+        deliverables: ['Evaluation harness', 'Deployment and IAM checklist'],
+        weeks: 3,
       },
       {
-        phase: 'Phase 4: Pilot & Accreditation Gate',
-        focus: 'Run pilot cohort, capture outcome metrics, and submit final confirmation.',
-        deliverables: [
-          'Pilot cohort skill-match report',
-          'Provider acceptance review summary',
-          'Updated graduate outcome tracking baseline',
-        ],
+        phase: 'Weeks 10-12: Pilot',
+        focus: 'Run pilot assessment and finalize provider review.',
+        deliverables: ['Pilot skill-match report', 'Provider acceptance packet'],
         weeks: 3,
       },
     ],
@@ -297,14 +284,16 @@ export async function runPlanner(input: {
     mode: 'Offline estimate',
     trace: [
       {
-        step: 'Load Program Context',
-        detail: `Loaded curriculum context for ${programName} targeting ${targetRole}.`,
+        step: 'Load context',
+        source: 'Seed data',
+        result: `${programName} / ${targetRole}`,
         durationMs: 2,
       },
       ...liveResult.trace,
       {
-        step: 'Deterministic Fallback',
-        detail: `Generated 4-phase, 14-week plan prioritizing ${skillsToAdd.length} skills.`,
+        step: 'Generate roadmap',
+        source: 'Offline estimate',
+        result: `4 phases, 12 weeks, ${skillsToAdd.length} skills`,
         durationMs: 3,
       },
     ],
@@ -347,15 +336,15 @@ export async function runAssistant(input: {
 }): Promise<AssistantResponse> {
   const generatedAt = new Date().toISOString();
   const question = asString(input.question, 'How are workforce skills gaps scored?');
-  const inputDocs = asArray<{ title: string; content: string }>(input.docs);
   const availableTitles = [...KNOWLEDGE_DOC_TITLES];
+  const docs = asArray<{ title?: unknown; content?: unknown }>(input.docs).slice(0, 6);
 
   const prompt = [
     'Return strict JSON only with keys: answer (string), citations (string[]).',
     'Every citation MUST be an exact string copied from this allowed list:',
     JSON.stringify(availableTitles),
     `Question: ${question}`,
-    `Reference snippets: ${JSON.stringify(inputDocs.slice(0, 6))}`,
+    `Reference snippets: ${JSON.stringify(docs)}`,
   ].join('\n');
 
   const isValid = (data: unknown): data is Pick<AssistantResponse, 'answer' | 'citations'> => {
@@ -375,14 +364,16 @@ export async function runAssistant(input: {
       mode: 'live',
       trace: [
         {
-          step: 'Index Knowledge Docs',
-          detail: `Loaded ${availableTitles.length} canonical policy documents (DOC-01..DOC-06).`,
+          step: 'Load documents',
+          source: 'Knowledge base',
+          result: `${availableTitles.length} documents indexed`,
           durationMs: 2,
         },
         ...liveResult.trace,
         {
-          step: 'Verify Citations',
-          detail: `Confirmed ${liveResult.data.citations.length} exact title match(es).`,
+          step: 'Verify citations',
+          source: 'Title check',
+          result: `${liveResult.data.citations.length} exact match(es)`,
           durationMs: 1,
         },
       ],
@@ -396,19 +387,19 @@ export async function runAssistant(input: {
 
   if (/formula|score|priority|gap|yoy/.test(q)) {
     answer =
-      'Per the Workforce Skills Gap Scoring Formula, each skill gap is calculated as Demand minus Coverage. The Priority Score is computed as Math.round(((Demand - Coverage) * YoY Growth * Employer Count) / 100), ranking high-growth, high-employer-demand deficits at the top for curriculum review.';
+      'Gap is calculated as max(0, Demand - Coverage). Priority is calculated as Math.round((Gap * YoY Growth * Employer Count) / 100), ranking high-growth deficits across more employers highest.';
   } else if (/sla|partner|provider|review|accept|reject/.test(q)) {
     answer =
-      'Industry Partners (Providers) only receive Alignment Requests after a User explicitly confirms an AI Suggested proposal. Under the SLA guidelines, Providers must record a written justification note before accepting or rejecting any request, and every decision is appended to the immutable audit log.';
+      'Providers review User Confirmed requests within 5 business days. Each Accept or Reject decision requires a non-empty written rationale, and every decision is recorded in the audit log.';
   } else if (/outcome|graduate|placement|hire|cohort/.test(q)) {
     answer =
-      'Graduate outcomes are tracked per cohort using placement status (Placed, In Process, Continuing), months to hire, and skill match percentage against employer role requirements. Placement rates roll up to each program catalog entry for curriculum calibration.';
+      'Graduate outcomes are measured at 6 months post-graduation across Placed, In Process, and Continuing statuses. Months to hire is tracked for Placed graduates alongside skill match percentage.';
   } else if (/bias|coaching|ethic|fairness|safety/.test(q)) {
     answer =
-      'AI-generated suggestions never auto-approve curriculum changes. All recommendations must display their execution mode (live or Offline estimate) and step-by-step execution trace, undergo human confirmation by a User, and remain subject to bias and safety review.';
+      'AI outputs are strictly advisory and never auto-approve workflow transitions. Responses display execution mode and trace steps, and recommendations are audited quarterly for bias.';
   } else {
     answer =
-      'Curriculum updates follow a human-in-the-loop workflow: a request starts in Draft, receives an AI Suggestion with a visible execution trace (never auto-approved), requires explicit User confirmation, and then moves to Provider acceptance or rejection with a required justification note. Competencies are benchmarked against regional AI employer standards.';
+      'Curriculum updates move from Draft to AI Suggested, require explicit User confirmation before Provider review, and require a written rationale for Provider decisions. Competencies align to DOC-01 regional employer standards.';
   }
 
   return {
@@ -417,14 +408,16 @@ export async function runAssistant(input: {
     mode: 'Offline estimate',
     trace: [
       {
-        step: 'Index Knowledge Docs',
-        detail: `Scanned ${availableTitles.length} canonical policy documents (DOC-01..DOC-06).`,
+        step: 'Load documents',
+        source: 'Knowledge base',
+        result: `${availableTitles.length} documents indexed`,
         durationMs: 2,
       },
       ...liveResult.trace,
       {
-        step: 'Keyword Retrieval',
-        detail: `Matched ${citations.length} source document(s) and built grounded response.`,
+        step: 'Match citations',
+        source: 'Offline estimate',
+        result: `${citations.length} document(s) cited`,
         durationMs: 2,
       },
     ],
@@ -492,8 +485,9 @@ export async function runInsights(input: {
       mode: 'live',
       trace: [
         {
-          step: 'Aggregate Metrics',
-          detail: `Collected workforce snapshot for focus: ${focus}.`,
+          step: 'Aggregate metrics',
+          source: 'Seed data',
+          result: `${programs.length || 6} programs, ${skills.length || 12} skills`,
           durationMs: 2,
         },
         ...liveResult.trace,
@@ -508,13 +502,13 @@ export async function runInsights(input: {
 
   const placedCount = outcomes.filter((o) => o.status === 'Placed').length;
   const placementPct =
-    outcomes.length > 0 ? `${Math.round((placedCount / outcomes.length) * 100)}%` : '75%';
+    outcomes.length > 0 ? `${Math.round((placedCount / outcomes.length) * 100)}%` : '63%';
 
   const hireMonths = outcomes
     .map((o) => o.monthsToHire)
     .filter((m): m is number => typeof m === 'number' && Number.isFinite(m))
     .sort((a, b) => a - b);
-  let medianMonths = '3.2 mo';
+  let medianMonths = '2.4 mo';
   if (hireMonths.length > 0) {
     const mid = Math.floor(hireMonths.length / 2);
     const med =
@@ -530,52 +524,51 @@ export async function runInsights(input: {
   const avgSkillMatch =
     skillMatches.length > 0
       ? `${Math.round(skillMatches.reduce((a, b) => a + b, 0) / skillMatches.length)}%`
-      : '81%';
+      : '87%';
 
   return {
-    summary: `Workforce alignment snapshot (${focus}): ${programs.length || 6} programs evaluated against ${skills.length || 12} market skills and ${outcomes.length || 8} graduate outcomes. Primary deficit centers on ${topSkill?.name ?? 'RAG & LLM Orchestration'}.`,
+    summary: `Alignment snapshot (${focus}): ${programs.length || 6} programs, ${skills.length || 12} skills, ${outcomes.length || 8} outcomes. Top gap: ${topSkill?.name ?? 'RAG & LLM Orchestration'}.`,
     findings: [
       {
-        area: 'Highest Priority Skill Gap',
-        metric:
-          topSkill?.priorityScore != null
-            ? `Score ${topSkill.priorityScore}`
-            : 'Gap 38 pts',
-        detail: `${topSkill?.name ?? 'RAG & LLM Orchestration'} exhibits the strongest combined gap, YoY growth, and employer demand.`,
+        area: 'Top Priority Skill',
+        metric: topSkill?.priorityScore != null ? `${topSkill.priorityScore}` : '1198',
+        detail: `${topSkill?.name ?? 'RAG & LLM Orchestration'} ranks highest by gap, growth, and employer count.`,
       },
       {
-        area: 'Graduate Placement Rate',
+        area: 'Placement Rate',
         metric: placementPct,
-        detail: `Measured across ${outcomes.length || 8} tracked outcomes in the current cohort snapshot.`,
+        detail: `${placedCount} of ${outcomes.length || 8} outcomes marked Placed.`,
       },
       {
-        area: 'Median Time to Hire',
+        area: 'Median Months to Hire',
         metric: medianMonths,
-        detail: 'Shorter hire cycles correlate with programs covering deployment, evaluation, and safety skills.',
+        detail: 'Computed across Placed outcomes only.',
       },
       {
-        area: 'Employer Skill Match',
+        area: 'Average Skill Match',
         metric: avgSkillMatch,
-        detail: 'Average alignment between graduate competencies and hiring manager role specifications.',
+        detail: 'Weighted overlap across tracked graduate outcomes.',
       },
     ],
     recommendations: [
-      `Open or confirm high-priority curriculum requests targeting ${topSkill?.name ?? 'RAG & LLM Orchestration'}.`,
-      'Pair every AI-suggested curriculum update with explicit User confirmation before routing to Providers.',
-      'Re-run gap simulations on the Skills Map each term to track projected priority score reductions.',
-      'Audit rejected requests in the Governance log to resolve missing lab or accreditation artifacts.',
+      `Prioritize curriculum requests covering ${topSkill?.name ?? 'RAG & LLM Orchestration'}.`,
+      'Review User Confirmed requests against DOC-04 SLA timelines.',
+      'Re-run coverage simulations in Skills before next term planning.',
+      'Audit rejected requests before resubmitting revised proposals.',
     ],
     mode: 'Offline estimate',
     trace: [
       {
-        step: 'Aggregate Metrics',
-        detail: `Computed rollups across ${programs.length || 6} programs, ${skills.length || 12} skills, and ${outcomes.length || 8} outcomes.`,
+        step: 'Aggregate metrics',
+        source: 'Seed data',
+        result: `${programs.length || 6} programs, ${skills.length || 12} skills, ${outcomes.length || 8} outcomes`,
         durationMs: 2,
       },
       ...liveResult.trace,
       {
-        step: 'Deterministic Analysis',
-        detail: `Synthesized 4 findings and 4 recommendations for ${focus}.`,
+        step: 'Build findings',
+        source: 'Offline estimate',
+        result: '4 findings, 4 recommendations',
         durationMs: 2,
       },
     ],
@@ -593,7 +586,7 @@ export async function runSuggest(input: {
   const generatedAt = new Date().toISOString();
   const title = asString(input.title, 'Curriculum Alignment Request');
   const programName = asString(input.programName, 'Applied AI Engineering');
-  const description = asString(input.description, 'Align coursework with regional employer demand.');
+  const description = asString(input.description, 'Align coursework with employer demand.');
   const rawSkills = asArray<unknown>(input.skills).filter(
     (s): s is string => typeof s === 'string' && s.trim().length > 0
   );
@@ -610,7 +603,7 @@ export async function runSuggest(input: {
     `Priority: ${priority}`,
     `Description: ${description}`,
     `Target skills: ${JSON.stringify(targetSkills)}`,
-    'Provide 3-5 concrete, reviewable curriculum changes. Never claim the request is approved.',
+    'Provide 3-5 reviewable curriculum changes. Never approve the request.',
   ].join('\n');
 
   const isValid = (
@@ -636,14 +629,16 @@ export async function runSuggest(input: {
       mode: 'live',
       trace: [
         {
-          step: 'Read Request Payload',
-          detail: `Prepared draft context for "${title}" (${programName}).`,
+          step: 'Read request',
+          source: 'Request payload',
+          result: `${programName}: ${title}`,
           durationMs: 1,
         },
         ...liveResult.trace,
         {
-          step: 'Governance Gate Check',
-          detail: 'Suggestion prepared only. Human confirmation required before Provider review.',
+          step: 'Draft output',
+          source: 'Proposal check',
+          result: `${liveResult.data.recommendedChanges.length} changes ready`,
           durationMs: 1,
         },
       ],
@@ -652,31 +647,28 @@ export async function runSuggest(input: {
   }
 
   return {
-    summary: `Proposed curriculum update for "${title}" in ${programName} focusing on ${targetSkills.join(', ')}. Status remains pending explicit User confirmation.`,
+    summary: `Proposed curriculum update for "${title}" in ${programName} covering ${targetSkills.join(', ')}.`,
     recommendedChanges: [
-      `Add a 2-week applied lab module covering ${targetSkills[0]} using production evaluation datasets.`,
-      `Update capstone assessment rubric to verify hands-on proficiency in ${targetSkills.join(' and ')}.`,
-      'Insert a structured peer and industry-mentor review checkpoint prior to final project submission.',
-      'Document credit-hour neutrality and learning outcome mapping per DOC-02 accreditation policy.',
+      `Add a 2-week lab module covering ${targetSkills[0]}.`,
+      `Update assessment rubric for ${targetSkills.join(' and ')}.`,
+      'Add an industry-mentor checkpoint before capstone submission.',
+      'Document credit mapping per DOC-02 policy.',
     ],
     targetSkills,
     mode: 'Offline estimate',
     trace: [
       {
-        step: 'Read Request Payload',
-        detail: `Prepared draft context for "${title}" (${programName}).`,
+        step: 'Read request',
+        source: 'Request payload',
+        result: `${programName}: ${title}`,
         durationMs: 1,
       },
       ...liveResult.trace,
       {
-        step: 'Deterministic Proposal',
-        detail: `Generated 4 concrete change items targeting ${targetSkills.length} skill(s).`,
+        step: 'Draft output',
+        source: 'Offline estimate',
+        result: `4 changes targeting ${targetSkills.length} skill(s)`,
         durationMs: 2,
-      },
-      {
-        step: 'Governance Gate Check',
-        detail: 'Suggestion prepared only. Human confirmation required before Provider review.',
-        durationMs: 1,
       },
     ],
     generatedAt,

@@ -1,209 +1,166 @@
 import { useMemo, useState } from 'react';
+import SectionTabs from '../components/SectionTabs';
 import { getSkills } from '../data/repo';
 
-type SortKey = 'priorityScore' | 'gap' | 'demand' | 'coverage' | 'yoyGrowth';
+type SortKey = 'name' | 'demand' | 'coverage' | 'gap' | 'yoyGrowth' | 'employerCount' | 'priorityScore';
 
-function calcPriority(demand: number, coverage: number, yoyGrowth: number, employerCount: number): number {
-  return Math.round(((demand - coverage) * yoyGrowth * employerCount) / 100);
-}
+const SKILLS_TABS = [
+  { label: 'Skills', to: '/skills' },
+  { label: 'Programs', to: '/programs' },
+];
 
 export default function SkillsMap() {
   const skills = useMemo(() => getSkills(), []);
-  const categories = useMemo(
-    () => Array.from(new Set(skills.map((s) => s.category))).sort(),
-    [skills]
-  );
-
-  const [categoryFilter, setCategoryFilter] = useState<string>('All');
-  const [sortBy, setSortBy] = useState<SortKey>('priorityScore');
-  const [sortDir, setSortDir] = useState<'desc' | 'asc'>('desc');
-  const [whatIf, setWhatIf] = useState<Record<string, number>>({});
-
-  const hasWhatIf = Object.keys(whatIf).length > 0;
+  const [sortKey, setSortKey] = useState<SortKey>('priorityScore');
+  const [sortAsc, setSortAsc] = useState<boolean>(false);
+  const [simCoverage, setSimCoverage] = useState<Record<string, number>>({});
 
   const rows = useMemo(() => {
-    const mapped = skills.map((skill) => {
-      const effectiveCoverage =
-        whatIf[skill.id] !== undefined ? whatIf[skill.id] : skill.coverage;
-      const projectedGap = skill.demand - effectiveCoverage;
-      const projectedPriority = calcPriority(
-        skill.demand,
-        effectiveCoverage,
-        skill.yoyGrowth,
-        skill.employerCount
+    const computed = skills.map((s) => {
+      const projectedCoverage = simCoverage[s.id] ?? s.coverage;
+      const projectedGap = Math.max(0, s.demand - projectedCoverage);
+      const projectedPriority = Math.round(
+        (projectedGap * s.yoyGrowth * s.employerCount) / 100
       );
+      const gapReduction = s.gap - projectedGap;
       return {
-        ...skill,
-        effectiveCoverage,
+        ...s,
+        projectedCoverage,
         projectedGap,
         projectedPriority,
-        gapDelta: projectedGap - skill.gap,
-        priorityDelta: projectedPriority - skill.priorityScore,
+        gapReduction,
       };
     });
 
-    const filtered =
-      categoryFilter === 'All'
-        ? mapped
-        : mapped.filter((s) => s.category === categoryFilter);
-
-    return filtered.sort((a, b) => {
-      const getVal = (row: typeof a) => {
-        if (sortBy === 'priorityScore') return row.projectedPriority;
-        if (sortBy === 'gap') return row.projectedGap;
-        if (sortBy === 'coverage') return row.effectiveCoverage;
-        return row[sortBy];
-      };
-      const diff = getVal(a) - getVal(b);
-      return sortDir === 'desc' ? -diff : diff;
-    });
-  }, [skills, categoryFilter, sortBy, sortDir, whatIf]);
-
-  const updateWhatIf = (skillId: string, baseCoverage: number, raw: number) => {
-    const clamped = Math.max(0, Math.min(100, Number.isNaN(raw) ? baseCoverage : raw));
-    setWhatIf((prev) => {
-      const next = { ...prev };
-      if (clamped === baseCoverage) {
-        delete next[skillId];
+    return computed.sort((a, b) => {
+      let cmp = 0;
+      if (sortKey === 'name') {
+        cmp = a.name.localeCompare(b.name);
+      } else if (sortKey === 'gap') {
+        cmp = a.projectedGap - b.projectedGap;
+      } else if (sortKey === 'priorityScore') {
+        cmp = a.projectedPriority - b.projectedPriority;
+      } else if (sortKey === 'coverage') {
+        cmp = a.projectedCoverage - b.projectedCoverage;
       } else {
-        next[skillId] = clamped;
+        cmp = a[sortKey] - b[sortKey];
       }
-      return next;
+      return sortAsc ? cmp : -cmp;
     });
+  }, [skills, simCoverage, sortKey, sortAsc]);
+
+  const toggleSort = (key: SortKey) => {
+    if (sortKey === key) {
+      setSortAsc((prev) => !prev);
+    } else {
+      setSortKey(key);
+      setSortAsc(key === 'name');
+    }
   };
+
+  const resetSim = () => setSimCoverage({});
+
+  const sortMark = (key: SortKey) => (sortKey === key ? (sortAsc ? ' ↑' : ' ↓') : '');
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold text-black">Skills Matrix</h1>
-        <div className="border border-neutral-300 bg-neutral-100 px-3 py-1.5 text-xs text-neutral-900">
-          Priority Score = (Demand - Coverage) * YoY Growth * Employers / 100
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-3 border border-neutral-300 bg-white p-3 text-sm">
-        <div className="flex items-center gap-2">
-          <label htmlFor="category-filter" className="text-neutral-700">
-            Category:
-          </label>
-          <select
-            id="category-filter"
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-            className="border border-neutral-300 bg-white px-2 py-1 text-sm text-black"
-          >
-            <option value="All">All</option>
-            {categories.map((cat) => (
-              <option key={cat} value={cat}>
-                {cat}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <label htmlFor="sort-by" className="text-neutral-700">
-            Sort By:
-          </label>
-          <select
-            id="sort-by"
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as SortKey)}
-            className="border border-neutral-300 bg-white px-2 py-1 text-sm text-black"
-          >
-            <option value="priorityScore">Priority Score</option>
-            <option value="gap">Gap Score</option>
-            <option value="demand">Demand</option>
-            <option value="coverage">Coverage</option>
-            <option value="yoyGrowth">YoY Growth</option>
-          </select>
-        </div>
-
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-2xl font-semibold text-black">Skills</h1>
         <button
           type="button"
-          onClick={() => setSortDir((d) => (d === 'desc' ? 'asc' : 'desc'))}
-          className="border border-neutral-300 bg-white px-2.5 py-1 text-xs text-neutral-900 hover:border-black"
+          onClick={resetSim}
+          className="border border-neutral-900 bg-white px-4 py-2 text-sm text-black hover:bg-neutral-100"
         >
-          {sortDir === 'desc' ? 'Order: Desc' : 'Order: Asc'}
+          Reset Sliders
         </button>
-
-        {hasWhatIf && (
-          <button
-            type="button"
-            onClick={() => setWhatIf({})}
-            className="border border-black bg-white px-2.5 py-1 text-xs text-black hover:bg-neutral-100"
-          >
-            [Reset What-If]
-          </button>
-        )}
       </div>
 
-      <div className="overflow-x-auto border border-neutral-300">
+      <SectionTabs tabs={SKILLS_TABS} />
+
+      <div className="overflow-x-auto border border-neutral-300 bg-white">
         <table className="w-full border-collapse text-left text-sm">
-          <thead className="border-b border-neutral-300 bg-neutral-100 text-xs text-neutral-700">
+          <thead className="border-b border-neutral-300 bg-neutral-100 text-xs uppercase text-neutral-700">
             <tr>
-              <th className="px-3 py-2 font-medium">Skill</th>
-              <th className="px-3 py-2 font-medium">Category</th>
-              <th className="px-3 py-2 text-right font-medium">Demand</th>
-              <th className="px-3 py-2 text-right font-medium">Coverage</th>
-              <th className="px-3 py-2 font-medium">What-If Coverage</th>
-              <th className="px-3 py-2 text-right font-medium">Projected Gap</th>
-              <th className="px-3 py-2 text-right font-medium">YoY Growth</th>
-              <th className="px-3 py-2 text-right font-medium">Employers</th>
-              <th className="px-3 py-2 text-right font-medium">Priority Score</th>
+              <th className="border-r border-neutral-200 px-3 py-2">
+                <button type="button" onClick={() => toggleSort('name')} className="uppercase">
+                  Skill{sortMark('name')}
+                </button>
+              </th>
+              <th className="border-r border-neutral-200 px-3 py-2">
+                <button type="button" onClick={() => toggleSort('demand')} className="uppercase">
+                  Demand{sortMark('demand')}
+                </button>
+              </th>
+              <th className="border-r border-neutral-200 px-3 py-2">
+                <button type="button" onClick={() => toggleSort('coverage')} className="uppercase">
+                  Coverage{sortMark('coverage')}
+                </button>
+              </th>
+              <th className="border-r border-neutral-200 px-3 py-2">What-If</th>
+              <th className="border-r border-neutral-200 px-3 py-2">
+                <button type="button" onClick={() => toggleSort('gap')} className="uppercase">
+                  Gap{sortMark('gap')}
+                </button>
+              </th>
+              <th className="border-r border-neutral-200 px-3 py-2">Reduction</th>
+              <th className="border-r border-neutral-200 px-3 py-2">
+                <button type="button" onClick={() => toggleSort('yoyGrowth')} className="uppercase">
+                  YoY %{sortMark('yoyGrowth')}
+                </button>
+              </th>
+              <th className="border-r border-neutral-200 px-3 py-2">
+                <button type="button" onClick={() => toggleSort('employerCount')} className="uppercase">
+                  Employers{sortMark('employerCount')}
+                </button>
+              </th>
+              <th className="px-3 py-2">
+                <button type="button" onClick={() => toggleSort('priorityScore')} className="uppercase">
+                  Priority{sortMark('priorityScore')}
+                </button>
+              </th>
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
-              <tr key={row.id} className="border-b border-neutral-200 last:border-b-0">
-                <td className="px-3 py-2 font-medium text-neutral-900">{row.name}</td>
-                <td className="px-3 py-2 text-neutral-700">{row.category}</td>
-                <td className="px-3 py-2 text-right text-neutral-900">{row.demand}</td>
-                <td className="px-3 py-2 text-right text-neutral-700">{row.coverage}</td>
-                <td className="px-3 py-2">
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      value={row.effectiveCoverage}
-                      aria-label={`What-if coverage for ${row.name}`}
-                      onChange={(e) =>
-                        updateWhatIf(row.id, row.coverage, Number(e.target.value))
-                      }
-                      className="w-24 accent-black"
-                    />
-                    <input
-                      type="number"
-                      min={0}
-                      max={100}
-                      value={row.effectiveCoverage}
-                      aria-label={`What-if coverage numeric input for ${row.name}`}
-                      onChange={(e) =>
-                        updateWhatIf(row.id, row.coverage, Number(e.target.value))
-                      }
-                      className="w-14 border border-neutral-300 bg-white px-1.5 py-0.5 text-right text-xs text-black"
-                    />
-                  </div>
+            {rows.map((r) => (
+              <tr key={r.id} className="border-t border-neutral-200">
+                <td className="border-r border-neutral-200 px-3 py-2 font-medium text-black whitespace-nowrap">
+                  {r.name}
                 </td>
-                <td className="whitespace-nowrap px-3 py-2 text-right text-neutral-900">
-                  <span className="font-medium text-black">{row.projectedGap}</span>
-                  {row.gapDelta !== 0 && (
-                    <span className="ml-1 text-xs text-neutral-500">
-                      ({row.gapDelta > 0 ? `+${row.gapDelta}` : row.gapDelta})
-                    </span>
-                  )}
+                <td className="border-r border-neutral-200 px-3 py-2 font-mono text-xs text-black">
+                  {r.demand}
                 </td>
-                <td className="px-3 py-2 text-right text-neutral-700">{row.yoyGrowth}%</td>
-                <td className="px-3 py-2 text-right text-neutral-700">{row.employerCount}</td>
-                <td className="whitespace-nowrap px-3 py-2 text-right text-black">
-                  <span className="font-semibold">{row.projectedPriority}</span>
-                  {row.priorityDelta !== 0 && (
-                    <span className="ml-1 text-xs text-neutral-500">
-                      ({row.priorityDelta > 0 ? `+${row.priorityDelta}` : row.priorityDelta})
-                    </span>
-                  )}
+                <td className="border-r border-neutral-200 px-3 py-2 font-mono text-xs text-black">
+                  {r.projectedCoverage}
                 </td>
+                <td className="border-r border-neutral-200 px-3 py-2 whitespace-nowrap">
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={r.projectedCoverage}
+                    aria-label={`${r.name} coverage`}
+                    onChange={(e) =>
+                      setSimCoverage((prev) => ({
+                        ...prev,
+                        [r.id]: Number(e.target.value),
+                      }))
+                    }
+                    className="w-24 align-middle accent-black"
+                  />
+                </td>
+                <td className="border-r border-neutral-200 px-3 py-2 font-mono text-xs text-black">
+                  {r.projectedGap}
+                </td>
+                <td className="border-r border-neutral-200 px-3 py-2 font-mono text-xs text-neutral-700">
+                  {r.gapReduction > 0 ? `-${r.gapReduction}` : r.gapReduction < 0 ? `+${Math.abs(r.gapReduction)}` : '0'}
+                </td>
+                <td className="border-r border-neutral-200 px-3 py-2 font-mono text-xs text-black">
+                  {r.yoyGrowth}%
+                </td>
+                <td className="border-r border-neutral-200 px-3 py-2 font-mono text-xs text-black">
+                  {r.employerCount}
+                </td>
+                <td className="px-3 py-2 font-mono text-xs text-black">{r.projectedPriority}</td>
               </tr>
             ))}
           </tbody>

@@ -16,7 +16,7 @@ function makeSkill(
   yoyGrowth: number,
   employerCount: number
 ): Skill {
-  const gap = demand - coverage;
+  const gap = Math.max(0, demand - coverage);
   const priorityScore = Math.round((gap * yoyGrowth * employerCount) / 100);
   return {
     id,
@@ -276,9 +276,9 @@ export const SEED_REQUESTS: AlignmentRequest[] = [
       mode: 'Offline estimate',
       generatedAt: '2026-04-02T11:20:00Z',
       trace: [
-        { step: 'load_context', detail: 'Loaded AI-401 syllabus and 2 target skills', durationMs: 14 },
-        { step: 'gap_scoring', detail: 'Ranked RAG & LLM Orchestration (gap 46) and Prompt & Agent Safety (gap 48)', durationMs: 22 },
-        { step: 'draft_changes', detail: 'Synthesized 3 accreditation-safe syllabus edits', durationMs: 38 },
+        { step: 'Load context', source: 'Programs & Skills', result: 'Loaded AI-401 and 2 skills', durationMs: 14 },
+        { step: 'Score gaps', source: 'Skills matrix', result: 'RAG gap 46, Agent Safety gap 48', durationMs: 22 },
+        { step: 'Draft changes', source: 'Offline estimate', result: '3 syllabus edits prepared', durationMs: 38 },
       ],
     },
     timeline: [
@@ -323,9 +323,9 @@ export const SEED_REQUESTS: AlignmentRequest[] = [
       mode: 'Offline estimate',
       generatedAt: '2026-03-29T12:15:00Z',
       trace: [
-        { step: 'load_context', detail: 'Loaded CL-420 and partner hiring notes', durationMs: 12 },
-        { step: 'gap_scoring', detail: 'Evaluated gap=37 (MLOps) and gap=27 (IAM)', durationMs: 18 },
-        { step: 'draft_changes', detail: 'Generated 2 lab modifications within credit cap', durationMs: 31 },
+        { step: 'Load context', source: 'Programs & Skills', result: 'Loaded CL-420 and 2 skills', durationMs: 12 },
+        { step: 'Score gaps', source: 'Skills matrix', result: 'MLOps gap 37, IAM gap 27', durationMs: 18 },
+        { step: 'Draft changes', source: 'Offline estimate', result: '2 lab edits prepared', durationMs: 31 },
       ],
     },
     timeline: [
@@ -594,9 +594,9 @@ export const SEED_REQUESTS: AlignmentRequest[] = [
       mode: 'Offline estimate',
       generatedAt: '2026-04-03T14:25:00Z',
       trace: [
-        { step: 'load_context', detail: 'Loaded HD-290 course outline', durationMs: 11 },
-        { step: 'gap_scoring', detail: 'Checked TypeScript Full-Stack (gap 16) and A/B Experimentation (gap 16)', durationMs: 15 },
-        { step: 'draft_changes', detail: 'Created 2 low-impact curriculum additions', durationMs: 24 },
+        { step: 'Load context', source: 'Programs & Skills', result: 'Loaded HD-290 and 2 skills', durationMs: 11 },
+        { step: 'Score gaps', source: 'Skills matrix', result: 'TypeScript gap 16, A/B gap 16', durationMs: 15 },
+        { step: 'Draft changes', source: 'Offline estimate', result: '2 lab edits prepared', durationMs: 24 },
       ],
     },
     timeline: [
@@ -669,7 +669,7 @@ export const SEED_AUDIT_LOG: AuditEntry[] = [
     action: 'AI_SUGGESTION_ATTACHED',
     entityType: 'AI',
     entityId: 'REQ-101',
-    summary: 'Attached Offline estimate suggestion to REQ-101 (no auto-approval)',
+    summary: 'Attached Offline estimate suggestion to REQ-101',
   },
   {
     id: 'aud-06',
