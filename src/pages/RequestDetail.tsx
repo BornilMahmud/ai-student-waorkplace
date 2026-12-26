@@ -20,13 +20,17 @@ import {
   adminCompleteRequest,
   adminOverrideStatus,
   attachAiSuggestion,
+  cancelDraftRequest,
   confirmRequest,
   getPrograms,
   getRequestById,
   getSkills,
   providerDecision,
+  reviseRejectedRequest,
   updateAiSuggestion,
+  updateDraftRequest,
 } from '../data/repo';
+import { useUnsavedWarning } from '../hooks/useUnsavedWarning';
 import type { AlignmentRequest, RequestStatus, SuggestResponse } from '../types';
 
 const ALL_STATUSES: RequestStatus[] = [
@@ -36,6 +40,7 @@ const ALL_STATUSES: RequestStatus[] = [
   'Provider Accepted',
   'Provider Rejected',
   'Completed',
+  'Cancelled',
 ];
 
 const HAPPY_STEPS: Array<{ label: string; status: RequestStatus }> = [
@@ -80,6 +85,21 @@ export default function RequestDetail() {
 
   // Comments
   const [commentText, setCommentText] = useState<string>('');
+
+  // Draft edit / cancel & rejected revise
+  const [editingDraft, setEditingDraft] = useState<boolean>(false);
+  const [draftTitle, setDraftTitle] = useState<string>('');
+  const [draftDesc, setDraftDesc] = useState<string>('');
+  const [draftPriority, setDraftPriority] = useState<'High' | 'Medium' | 'Low'>('Medium');
+  const [draftDueDate, setDraftDueDate] = useState<string>('');
+  const [confirmCancel, setConfirmCancel] = useState<boolean>(false);
+
+  const [revisingRejected, setRevisingRejected] = useState<boolean>(false);
+  const [reviseNote, setReviseNote] = useState<string>('');
+
+  useUnsavedWarning(
+    editingSuggestion || editingDraft || revisingRejected || commentText.trim().length > 0
+  );
 
   useEffect(() => {
     const sync = () => {
@@ -251,6 +271,73 @@ export default function RequestDetail() {
       showToast('Comment posted.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Comment failed.');
+    }
+  };
+
+  const startEditDraft = () => {
+    setDraftTitle(request.title);
+    setDraftDesc(request.description);
+    setDraftPriority(request.priority);
+    setDraftDueDate(request.dueDate ?? '');
+    setEditingDraft(true);
+  };
+
+  const saveEditDraft = () => {
+    setError('');
+    try {
+      const updated = updateDraftRequest(request.id, {
+        title: draftTitle,
+        programId: request.programId,
+        skillIds: request.skillIds,
+        priority: draftPriority,
+        description: draftDesc,
+        dueDate: draftDueDate || undefined,
+      });
+      setRequest(updated);
+      setEditingDraft(false);
+      showToast('Draft updated.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Update failed.');
+    }
+  };
+
+  const handleCancelDraft = () => {
+    setError('');
+    try {
+      const updated = cancelDraftRequest(request.id);
+      setConfirmCancel(false);
+      setEditingDraft(false);
+      setRequest(updated);
+      showToast('Draft cancelled.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Cancel failed.');
+    }
+  };
+
+  const startReviseRejected = () => {
+    setDraftTitle(request.title);
+    setDraftDesc(request.description);
+    setDraftPriority(request.priority);
+    setDraftDueDate(request.dueDate ?? '');
+    setReviseNote('');
+    setRevisingRejected(true);
+  };
+
+  const saveReviseRejected = () => {
+    setError('');
+    try {
+      const updated = reviseRejectedRequest(request.id, {
+        title: draftTitle,
+        description: draftDesc,
+        priority: draftPriority,
+        dueDate: draftDueDate || undefined,
+        note: reviseNote || undefined,
+      });
+      setRequest(updated);
+      setRevisingRejected(false);
+      showToast('Request revised and returned to Draft.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Revise failed.');
     }
   };
 
@@ -509,26 +596,153 @@ export default function RequestDetail() {
             )}
 
             {role === 'User' && (
-              <div className="flex flex-wrap gap-2.5">
-                {(request.status === 'Draft' || request.status === 'AI Suggested') && (
-                  <Button
-                    variant={request.status === 'Draft' ? 'primary' : 'secondary'}
-                    disabled={loadingAi}
-                    onClick={() => void handleRunAi()}
-                  >
-                    {loadingAi ? 'Running...' : 'Ask AI'}
-                  </Button>
+              <div className="space-y-3">
+                <div className="flex flex-wrap gap-2.5">
+                  {(request.status === 'Draft' || request.status === 'AI Suggested') && (
+                    <Button
+                      variant={request.status === 'Draft' ? 'primary' : 'secondary'}
+                      disabled={loadingAi}
+                      onClick={() => void handleRunAi()}
+                    >
+                      {loadingAi ? 'Running...' : 'Ask AI'}
+                    </Button>
+                  )}
+                  {request.status === 'Draft' && !editingDraft && (
+                    <Button variant="secondary" onClick={startEditDraft}>
+                      Edit draft
+                    </Button>
+                  )}
+                  {request.status === 'Draft' && !confirmCancel && (
+                    <Button variant="danger" onClick={() => setConfirmCancel(true)}>
+                      Cancel draft
+                    </Button>
+                  )}
+                  {request.status === 'AI Suggested' && (
+                    <Button variant="primary" onClick={handleConfirm}>
+                      Confirm Request
+                    </Button>
+                  )}
+                  {request.status === 'Provider Rejected' && !revisingRejected && (
+                    <Button variant="primary" onClick={startReviseRejected}>
+                      Revise & resubmit
+                    </Button>
+                  )}
+                </div>
+
+                {confirmCancel && request.status === 'Draft' && (
+                  <div className="flex flex-wrap items-center gap-2 rounded-[14px] bg-surface-container p-3">
+                    <span className="text-[13px] font-medium text-on-surface">
+                      Cancel this draft?
+                    </span>
+                    <Button variant="danger" onClick={handleCancelDraft}>
+                      Confirm cancel
+                    </Button>
+                    <Button variant="secondary" onClick={() => setConfirmCancel(false)}>
+                      Keep draft
+                    </Button>
+                  </div>
                 )}
-                {request.status === 'AI Suggested' && (
-                  <Button variant="primary" onClick={handleConfirm}>
-                    Confirm Request
-                  </Button>
+
+                {editingDraft && request.status === 'Draft' && (
+                  <div className="space-y-3 rounded-[16px] bg-surface-container/60 p-4">
+                    <Field label="Title" htmlFor="draft-title">
+                      <input
+                        id="draft-title"
+                        type="text"
+                        value={draftTitle}
+                        onChange={(e) => setDraftTitle(e.target.value)}
+                        className={INPUT_CLASS}
+                      />
+                    </Field>
+                    <Field label="Priority" htmlFor="draft-priority">
+                      <select
+                        id="draft-priority"
+                        value={draftPriority}
+                        onChange={(e) => setDraftPriority(e.target.value as 'High' | 'Medium' | 'Low')}
+                        className={INPUT_CLASS}
+                      >
+                        <option value="High">High</option>
+                        <option value="Medium">Medium</option>
+                        <option value="Low">Low</option>
+                      </select>
+                    </Field>
+                    <Field label="Due date" htmlFor="draft-due">
+                      <input
+                        id="draft-due"
+                        type="date"
+                        value={draftDueDate}
+                        onChange={(e) => setDraftDueDate(e.target.value)}
+                        className={INPUT_CLASS}
+                      />
+                    </Field>
+                    <Field label="Description" htmlFor="draft-desc">
+                      <textarea
+                        id="draft-desc"
+                        rows={3}
+                        value={draftDesc}
+                        onChange={(e) => setDraftDesc(e.target.value)}
+                        className={INPUT_CLASS}
+                      />
+                    </Field>
+                    <div className="flex flex-wrap gap-2">
+                      <Button variant="primary" onClick={saveEditDraft}>
+                        Save draft
+                      </Button>
+                      <Button variant="secondary" onClick={() => setEditingDraft(false)}>
+                        Cancel
+                      </Button>
+                    </div>
+                  </div>
                 )}
-                {request.status !== 'Draft' && request.status !== 'AI Suggested' && (
-                  <p className="text-[14px] leading-5 text-on-surface-variant">
-                    No actions available.
-                  </p>
+
+                {revisingRejected && request.status === 'Provider Rejected' && (
+                  <div className="space-y-3 rounded-[16px] bg-surface-container/60 p-4">
+                    <Field label="Updated title" htmlFor="revise-title">
+                      <input
+                        id="revise-title"
+                        type="text"
+                        value={draftTitle}
+                        onChange={(e) => setDraftTitle(e.target.value)}
+                        className={INPUT_CLASS}
+                      />
+                    </Field>
+                    <Field label="Updated description" htmlFor="revise-desc">
+                      <textarea
+                        id="revise-desc"
+                        rows={3}
+                        value={draftDesc}
+                        onChange={(e) => setDraftDesc(e.target.value)}
+                        className={INPUT_CLASS}
+                      />
+                    </Field>
+                    <Field label="Revision note" htmlFor="revise-note">
+                      <input
+                        id="revise-note"
+                        type="text"
+                        placeholder="What changed since rejection?"
+                        value={reviseNote}
+                        onChange={(e) => setReviseNote(e.target.value)}
+                        className={INPUT_CLASS}
+                      />
+                    </Field>
+                    <div className="flex flex-wrap gap-2">
+                      <Button variant="primary" onClick={saveReviseRejected}>
+                        Return to Draft
+                      </Button>
+                      <Button variant="secondary" onClick={() => setRevisingRejected(false)}>
+                        Cancel
+                      </Button>
+                    </div>
+                  </div>
                 )}
+
+                {request.status !== 'Draft' &&
+                  request.status !== 'AI Suggested' &&
+                  request.status !== 'Provider Rejected' && (
+                    <p className="text-[14px] leading-5 text-on-surface-variant">
+                      No actions available.
+                    </p>
+                  )}
               </div>
             )}
 

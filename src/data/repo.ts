@@ -12,6 +12,8 @@ import type {
   Role,
   SavedPlan,
   Skill,
+  UserSettings,
+  AppNotification,
 } from '../types';
 import {
   SEED_AUDIT_LOG,
@@ -29,7 +31,46 @@ const STORAGE_KEYS = {
   outcomes: 'zlt_outcomes',
   plans: 'zlt_plans',
   chat: 'zlt_chat',
+  programs: 'zlt_programs',
+  skills: 'zlt_skills',
+  settings: 'zlt_settings',
+  notifications: 'zlt_notifications',
 } as const;
+
+const DEFAULT_SETTINGS: UserSettings = {
+  displayName: '',
+  defaultRole: 'User',
+};
+
+const SEED_NOTIFICATIONS: AppNotification[] = [
+  {
+    id: 'notif-seed-user',
+    timestamp: '2026-04-04T09:00:00Z',
+    role: 'User',
+    title: 'Draft awaiting AI review',
+    summary: 'REQ-103 is in Draft and ready for an AI suggestion.',
+    link: '/requests/REQ-103',
+    read: false,
+  },
+  {
+    id: 'notif-seed-provider',
+    timestamp: '2026-04-03T15:10:00Z',
+    role: 'Provider',
+    title: 'Confirmed request ready',
+    summary: 'REQ-102 is confirmed and awaiting your accept/reject decision.',
+    link: '/requests/REQ-102',
+    read: false,
+  },
+  {
+    id: 'notif-seed-admin',
+    timestamp: '2026-03-19T14:35:00Z',
+    role: 'Admin',
+    title: 'Accepted request ready to complete',
+    summary: 'REQ-104 was accepted by Provider and can be marked Completed.',
+    link: '/requests/REQ-104',
+    read: false,
+  },
+];
 
 const VALID_ROLES: Role[] = ['User', 'Provider', 'Admin'];
 
@@ -88,14 +129,107 @@ function nextRequestId(existing: AlignmentRequest[]): string {
   return `REQ-${maxNum + 1}`;
 }
 
+export function getSettings(): UserSettings {
+  if (!hasStorage()) return clone(DEFAULT_SETTINGS);
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEYS.settings);
+    if (!raw) return clone(DEFAULT_SETTINGS);
+    const parsed = JSON.parse(raw) as Partial<UserSettings>;
+    const defaultRole =
+      parsed.defaultRole && VALID_ROLES.includes(parsed.defaultRole)
+        ? parsed.defaultRole
+        : 'User';
+    return {
+      displayName: typeof parsed.displayName === 'string' ? parsed.displayName : '',
+      defaultRole,
+    };
+  } catch {
+    return clone(DEFAULT_SETTINGS);
+  }
+}
+
+export function updateSettings(patch: Partial<UserSettings>): UserSettings {
+  const prev = getSettings();
+  const next: UserSettings = {
+    displayName:
+      typeof patch.displayName === 'string' ? patch.displayName.trim() : prev.displayName,
+    defaultRole:
+      patch.defaultRole && VALID_ROLES.includes(patch.defaultRole)
+        ? patch.defaultRole
+        : prev.defaultRole,
+  };
+  writeJson(STORAGE_KEYS.settings, next);
+  const role = getRole();
+  logAudit({
+    actor: next.displayName || role,
+    role,
+    action: 'SETTINGS_UPDATED',
+    entityType: 'Settings',
+    entityId: 'settings',
+    summary: `Updated settings (displayName="${next.displayName || '-'}", defaultRole=${next.defaultRole})`,
+  });
+  return next;
+}
+
+export function getNotifications(role?: Role): AppNotification[] {
+  const all = readArray<AppNotification>(STORAGE_KEYS.notifications, SEED_NOTIFICATIONS);
+  const filtered = role ? all.filter((n) => n.role === role) : all;
+  return [...filtered].sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+}
+
+export function getUnreadNotificationCount(role: Role): number {
+  return getNotifications(role).filter((n) => !n.read).length;
+}
+
+function pushNotification(
+  role: Role,
+  title: string,
+  summary: string,
+  link: string
+): void {
+  const all = readArray<AppNotification>(STORAGE_KEYS.notifications, SEED_NOTIFICATIONS);
+  const item: AppNotification = {
+    id: nextId('notif'),
+    timestamp: new Date().toISOString(),
+    role,
+    title,
+    summary,
+    link,
+    read: false,
+  };
+  writeJson(STORAGE_KEYS.notifications, [item, ...all].slice(0, 100));
+}
+
+export function markNotificationRead(id: string): void {
+  const all = readArray<AppNotification>(STORAGE_KEYS.notifications, SEED_NOTIFICATIONS);
+  const updated = all.map((n) => (n.id === id ? { ...n, read: true } : n));
+  writeJson(STORAGE_KEYS.notifications, updated);
+  notifyChange();
+}
+
+export function markAllNotificationsRead(role: Role): void {
+  const all = readArray<AppNotification>(STORAGE_KEYS.notifications, SEED_NOTIFICATIONS);
+  const updated = all.map((n) => (n.role === role ? { ...n, read: true } : n));
+  writeJson(STORAGE_KEYS.notifications, updated);
+  logAudit({
+    actor: getSettings().displayName || role,
+    role,
+    action: 'NOTIFICATIONS_READ',
+    entityType: 'Notification',
+    entityId: role,
+    summary: `Marked all ${role} notifications as read`,
+  });
+}
+
 export function getRole(): Role {
   if (!hasStorage()) return 'User';
   const stored = window.localStorage.getItem(STORAGE_KEYS.role);
   if (stored && VALID_ROLES.includes(stored as Role)) {
     return stored as Role;
   }
-  window.localStorage.setItem(STORAGE_KEYS.role, 'User');
-  return 'User';
+  const fallback = getSettings().defaultRole;
+  window.localStorage.setItem(STORAGE_KEYS.role, fallback);
+  return fallback;
 }
 
 export function setRole(role: Role): void {
@@ -121,11 +255,455 @@ export function setRole(role: Role): void {
 }
 
 export function getPrograms(): Program[] {
-  return clone(SEED_PROGRAMS);
+  return readArray<Program>(STORAGE_KEYS.programs, SEED_PROGRAMS);
 }
 
 export function getSkills(): Skill[] {
-  return clone(SEED_SKILLS);
+  return readArray<Skill>(STORAGE_KEYS.skills, SEED_SKILLS);
+}
+
+export function addProgram(input: Omit<Program, 'id' | 'archived'>): Program {
+  const role = getRole();
+  if (role !== 'Admin') {
+    throw new Error('Only Admin can add programs.');
+  }
+  const name = input.name.trim();
+  const code = input.code.trim().toUpperCase();
+  if (!name || !code) {
+    throw new Error('Program code and name are required.');
+  }
+  const programs = getPrograms();
+  const created: Program = {
+    ...input,
+    id: nextId('prog'),
+    code,
+    name,
+    department: input.department.trim() || 'General',
+    credits: Number.isFinite(input.credits) ? input.credits : 120,
+    enrolled: Number.isFinite(input.enrolled) ? input.enrolled : 0,
+    avgPlacementRate: Number.isFinite(input.avgPlacementRate) ? input.avgPlacementRate : 0,
+    coveredSkillIds: [...input.coveredSkillIds],
+    archived: false,
+  };
+  writeJson(STORAGE_KEYS.programs, [created, ...programs]);
+  logAudit({
+    actor: getSettings().displayName || 'Admin',
+    role: 'Admin',
+    action: 'PROGRAM_ADDED',
+    entityType: 'Program',
+    entityId: created.id,
+    summary: `Added program ${created.code}: ${created.name}`,
+  });
+  return created;
+}
+
+export function updateProgram(
+  id: string,
+  patch: Partial<Omit<Program, 'id'>>
+): Program {
+  const role = getRole();
+  if (role !== 'Admin') {
+    throw new Error('Only Admin can edit programs.');
+  }
+  const programs = getPrograms();
+  const idx = programs.findIndex((p) => p.id === id);
+  if (idx === -1) throw new Error(`Program not found: ${id}`);
+  const updated: Program = { ...programs[idx], ...patch, id };
+  programs[idx] = updated;
+  writeJson(STORAGE_KEYS.programs, programs);
+  logAudit({
+    actor: getSettings().displayName || 'Admin',
+    role: 'Admin',
+    action: 'PROGRAM_UPDATED',
+    entityType: 'Program',
+    entityId: id,
+    summary: `Updated program ${updated.code}: ${updated.name}`,
+  });
+  return updated;
+}
+
+export function setProgramArchived(id: string, archived: boolean): Program {
+  const role = getRole();
+  if (role !== 'Admin') {
+    throw new Error('Only Admin can archive programs.');
+  }
+  const programs = getPrograms();
+  const idx = programs.findIndex((p) => p.id === id);
+  if (idx === -1) throw new Error(`Program not found: ${id}`);
+  const updated: Program = { ...programs[idx], archived };
+  programs[idx] = updated;
+  writeJson(STORAGE_KEYS.programs, programs);
+  logAudit({
+    actor: getSettings().displayName || 'Admin',
+    role: 'Admin',
+    action: archived ? 'PROGRAM_ARCHIVED' : 'PROGRAM_RESTORED',
+    entityType: 'Program',
+    entityId: id,
+    summary: `${archived ? 'Archived' : 'Restored'} program ${updated.code}: ${updated.name}`,
+  });
+  return updated;
+}
+
+function computeSkillMetrics(demand: number, coverage: number, yoyGrowth: number, employerCount: number) {
+  const gap = Math.max(0, demand - coverage);
+  const priorityScore = Math.round((gap * yoyGrowth * employerCount) / 100);
+  return { gap, priorityScore };
+}
+
+export function addSkill(input: {
+  name: string;
+  category: string;
+  demand: number;
+  coverage: number;
+  yoyGrowth: number;
+  employerCount: number;
+}): Skill {
+  const role = getRole();
+  if (role !== 'Admin') {
+    throw new Error('Only Admin can add skills.');
+  }
+  const name = input.name.trim();
+  if (!name) throw new Error('Skill name is required.');
+  const { gap, priorityScore } = computeSkillMetrics(
+    input.demand,
+    input.coverage,
+    input.yoyGrowth,
+    input.employerCount
+  );
+  const skills = getSkills();
+  const created: Skill = {
+    id: nextId('sk'),
+    name,
+    category: input.category.trim() || 'General',
+    demand: input.demand,
+    coverage: input.coverage,
+    gap,
+    yoyGrowth: input.yoyGrowth,
+    employerCount: input.employerCount,
+    priorityScore,
+    archived: false,
+  };
+  writeJson(STORAGE_KEYS.skills, [created, ...skills]);
+  logAudit({
+    actor: getSettings().displayName || 'Admin',
+    role: 'Admin',
+    action: 'SKILL_ADDED',
+    entityType: 'Skill',
+    entityId: created.id,
+    summary: `Added skill ${created.name} (priority ${created.priorityScore})`,
+  });
+  return created;
+}
+
+export function updateSkill(
+  id: string,
+  patch: Partial<Pick<Skill, 'name' | 'category' | 'demand' | 'coverage' | 'yoyGrowth' | 'employerCount'>>
+): Skill {
+  const role = getRole();
+  if (role !== 'Admin') {
+    throw new Error('Only Admin can edit skills.');
+  }
+  const skills = getSkills();
+  const idx = skills.findIndex((s) => s.id === id);
+  if (idx === -1) throw new Error(`Skill not found: ${id}`);
+  const merged = { ...skills[idx], ...patch };
+  const { gap, priorityScore } = computeSkillMetrics(
+    merged.demand,
+    merged.coverage,
+    merged.yoyGrowth,
+    merged.employerCount
+  );
+  const updated: Skill = { ...merged, gap, priorityScore, id };
+  skills[idx] = updated;
+  writeJson(STORAGE_KEYS.skills, skills);
+  logAudit({
+    actor: getSettings().displayName || 'Admin',
+    role: 'Admin',
+    action: 'SKILL_UPDATED',
+    entityType: 'Skill',
+    entityId: id,
+    summary: `Updated skill ${updated.name} (gap ${updated.gap}, priority ${updated.priorityScore})`,
+  });
+  return updated;
+}
+
+export function setSkillArchived(id: string, archived: boolean): Skill {
+  const role = getRole();
+  if (role !== 'Admin') {
+    throw new Error('Only Admin can archive skills.');
+  }
+  const skills = getSkills();
+  const idx = skills.findIndex((s) => s.id === id);
+  if (idx === -1) throw new Error(`Skill not found: ${id}`);
+  const updated: Skill = { ...skills[idx], archived };
+  skills[idx] = updated;
+  writeJson(STORAGE_KEYS.skills, skills);
+  logAudit({
+    actor: getSettings().displayName || 'Admin',
+    role: 'Admin',
+    action: archived ? 'SKILL_ARCHIVED' : 'SKILL_RESTORED',
+    entityType: 'Skill',
+    entityId: id,
+    summary: `${archived ? 'Archived' : 'Restored'} skill ${updated.name}`,
+  });
+  return updated;
+}
+
+export function importOutcomesBulk(items: Array<Omit<GraduateOutcome, 'id'>>): GraduateOutcome[] {
+  const role = getRole();
+  if (role !== 'Admin') {
+    throw new Error('Only Admin can import graduate outcomes.');
+  }
+  if (items.length === 0) return [];
+  const existing = getOutcomes();
+  const created: GraduateOutcome[] = items.map((item) => ({
+    ...item,
+    id: nextId('out'),
+  }));
+  writeJson(STORAGE_KEYS.outcomes, [...created, ...existing]);
+  logAudit({
+    actor: getSettings().displayName || 'Admin',
+    role: 'Admin',
+    action: 'OUTCOMES_IMPORTED',
+    entityType: 'Outcome',
+    entityId: `${created.length}_rows`,
+    summary: `Imported ${created.length} graduate outcome(s) from CSV`,
+  });
+  return created;
+}
+
+export function updateDraftRequest(
+  id: string,
+  patch: {
+    title: string;
+    programId: string;
+    skillIds: string[];
+    priority: 'High' | 'Medium' | 'Low';
+    description: string;
+    dueDate?: string;
+  }
+): AlignmentRequest {
+  const role = getRole();
+  if (role !== 'User') {
+    throw new Error('Only the User role can edit a Draft request.');
+  }
+  const requests = getRequests();
+  const idx = requests.findIndex((r) => r.id === id);
+  if (idx === -1) throw new Error(`Request not found: ${id}`);
+  const current = requests[idx];
+  if (current.status !== 'Draft') {
+    throw new Error('Only Draft requests can be edited.');
+  }
+  const title = patch.title.trim();
+  if (!title) throw new Error('Request title is required.');
+  const now = new Date().toISOString();
+  const actor = getSettings().displayName || 'User';
+  const updated: AlignmentRequest = {
+    ...current,
+    title,
+    programId: patch.programId,
+    skillIds: [...patch.skillIds],
+    priority: patch.priority,
+    description: patch.description.trim(),
+    dueDate: patch.dueDate?.trim() || undefined,
+    updatedAt: now,
+    timeline: [
+      ...current.timeline,
+      {
+        id: nextId('ev'),
+        timestamp: now,
+        actor,
+        role: 'User',
+        status: 'Draft',
+        note: 'Draft request details updated.',
+      },
+    ],
+  };
+  requests[idx] = updated;
+  writeJson(STORAGE_KEYS.requests, requests);
+  logAudit({
+    actor,
+    role: 'User',
+    action: 'REQUEST_UPDATED',
+    entityType: 'Request',
+    entityId: id,
+    summary: `Edited draft request ${id}: ${title}`,
+  });
+  return updated;
+}
+
+export function cancelDraftRequest(id: string, reason?: string): AlignmentRequest {
+  const role = getRole();
+  if (role !== 'User') {
+    throw new Error('Only the User role can cancel a Draft request.');
+  }
+  const requests = getRequests();
+  const idx = requests.findIndex((r) => r.id === id);
+  if (idx === -1) throw new Error(`Request not found: ${id}`);
+  const current = requests[idx];
+  if (current.status !== 'Draft') {
+    throw new Error('Only Draft requests can be cancelled.');
+  }
+  const now = new Date().toISOString();
+  const actor = getSettings().displayName || 'User';
+  const note = reason?.trim() || 'Draft cancelled by user.';
+  const updated: AlignmentRequest = {
+    ...current,
+    status: 'Cancelled',
+    updatedAt: now,
+    timeline: [
+      ...current.timeline,
+      {
+        id: nextId('ev'),
+        timestamp: now,
+        actor,
+        role: 'User',
+        status: 'Cancelled',
+        note,
+      },
+    ],
+  };
+  requests[idx] = updated;
+  writeJson(STORAGE_KEYS.requests, requests);
+  logAudit({
+    actor,
+    role: 'User',
+    action: 'REQUEST_CANCELLED',
+    entityType: 'Request',
+    entityId: id,
+    summary: `Cancelled draft request ${id}: ${note}`,
+  });
+  return updated;
+}
+
+export function reviseRejectedRequest(
+  id: string,
+  patch: {
+    title: string;
+    description: string;
+    priority: 'High' | 'Medium' | 'Low';
+    dueDate?: string;
+    note?: string;
+  }
+): AlignmentRequest {
+  const role = getRole();
+  if (role !== 'User') {
+    throw new Error('Only the User role can revise a rejected request.');
+  }
+  const requests = getRequests();
+  const idx = requests.findIndex((r) => r.id === id);
+  if (idx === -1) throw new Error(`Request not found: ${id}`);
+  const current = requests[idx];
+  if (current.status !== 'Provider Rejected') {
+    throw new Error('Only Provider Rejected requests can be revised.');
+  }
+  const title = patch.title.trim();
+  if (!title) throw new Error('Request title is required.');
+  const now = new Date().toISOString();
+  const actor = getSettings().displayName || 'User';
+  const reviseNote =
+    patch.note?.trim() || 'Revised after rejection and returned to Draft.';
+  const updated: AlignmentRequest = {
+    ...current,
+    title,
+    description: patch.description.trim(),
+    priority: patch.priority,
+    dueDate: patch.dueDate?.trim() || current.dueDate,
+    status: 'Draft',
+    updatedAt: now,
+    // Keep earlier rejection and providerNote intact in timeline
+    timeline: [
+      ...current.timeline,
+      {
+        id: nextId('ev'),
+        timestamp: now,
+        actor,
+        role: 'User',
+        status: 'Draft',
+        note: reviseNote,
+      },
+    ],
+  };
+  requests[idx] = updated;
+  writeJson(STORAGE_KEYS.requests, requests);
+  pushNotification(
+    'User',
+    `Revised ${id}`,
+    `${id} returned to Draft for AI suggestion and resubmission.`,
+    `/requests/${id}`
+  );
+  logAudit({
+    actor,
+    role: 'User',
+    action: 'REQUEST_REVISED',
+    entityType: 'Request',
+    entityId: id,
+    summary: `Revised rejected request ${id} back to Draft: ${reviseNote}`,
+  });
+  return updated;
+}
+
+export function restoreBackupJson(rawJson: string): {
+  requests: number;
+  programs: number;
+  skills: number;
+  outcomes: number;
+  auditLog: number;
+} {
+  const role = getRole();
+  if (role !== 'Admin') {
+    throw new Error('Only Admin can restore a JSON backup.');
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawJson);
+  } catch {
+    throw new Error('Invalid JSON file.');
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Backup root must be a JSON object.');
+  }
+  const obj = parsed as Record<string, unknown>;
+  if (!Array.isArray(obj.requests)) {
+    throw new Error('Backup missing valid "requests" array.');
+  }
+  if (obj.programs !== undefined && !Array.isArray(obj.programs)) {
+    throw new Error('Backup "programs" field must be an array.');
+  }
+  if (obj.skills !== undefined && !Array.isArray(obj.skills)) {
+    throw new Error('Backup "skills" field must be an array.');
+  }
+  if (obj.outcomes !== undefined && !Array.isArray(obj.outcomes)) {
+    throw new Error('Backup "outcomes" field must be an array.');
+  }
+  if (obj.auditLog !== undefined && !Array.isArray(obj.auditLog)) {
+    throw new Error('Backup "auditLog" field must be an array.');
+  }
+
+  writeJson(STORAGE_KEYS.requests, obj.requests);
+  if (Array.isArray(obj.programs)) writeJson(STORAGE_KEYS.programs, obj.programs);
+  if (Array.isArray(obj.skills)) writeJson(STORAGE_KEYS.skills, obj.skills);
+  if (Array.isArray(obj.outcomes)) writeJson(STORAGE_KEYS.outcomes, obj.outcomes);
+  if (Array.isArray(obj.savedPlans)) writeJson(STORAGE_KEYS.plans, obj.savedPlans);
+  if (Array.isArray(obj.chatHistory)) writeJson(STORAGE_KEYS.chat, obj.chatHistory);
+  if (Array.isArray(obj.auditLog)) writeJson(STORAGE_KEYS.audit, obj.auditLog);
+
+  logAudit({
+    actor: getSettings().displayName || 'Admin',
+    role: 'Admin',
+    action: 'BACKUP_RESTORED',
+    entityType: 'System',
+    entityId: 'localStorage',
+    summary: `Restored JSON backup (${obj.requests.length} requests)`,
+  });
+
+  return {
+    requests: obj.requests.length,
+    programs: Array.isArray(obj.programs) ? obj.programs.length : getPrograms().length,
+    skills: Array.isArray(obj.skills) ? obj.skills.length : getSkills().length,
+    outcomes: Array.isArray(obj.outcomes) ? obj.outcomes.length : getOutcomes().length,
+    auditLog: Array.isArray(obj.auditLog) ? obj.auditLog.length : getAuditLog().length,
+  };
 }
 
 export function getKnowledgeDocs(): KnowledgeDoc[] {
@@ -491,7 +1069,7 @@ export function addRequestComment(id: string, text: string): AlignmentRequest {
   const comment: RequestComment = {
     id: nextId('cmt'),
     timestamp: now,
-    author: role,
+    author: getSettings().displayName || role,
     role,
     text: trimmed,
   };
@@ -743,12 +1321,15 @@ export function exportAllData(): string {
 
 export function resetSeedData(): void {
   if (hasStorage()) {
-    window.localStorage.setItem(STORAGE_KEYS.role, 'User');
+    window.localStorage.setItem(STORAGE_KEYS.role, getSettings().defaultRole);
     window.localStorage.setItem(STORAGE_KEYS.requests, JSON.stringify(SEED_REQUESTS));
     window.localStorage.setItem(STORAGE_KEYS.audit, JSON.stringify(SEED_AUDIT_LOG));
     window.localStorage.setItem(STORAGE_KEYS.outcomes, JSON.stringify(SEED_OUTCOMES));
+    window.localStorage.setItem(STORAGE_KEYS.programs, JSON.stringify(SEED_PROGRAMS));
+    window.localStorage.setItem(STORAGE_KEYS.skills, JSON.stringify(SEED_SKILLS));
     window.localStorage.setItem(STORAGE_KEYS.plans, JSON.stringify([]));
     window.localStorage.setItem(STORAGE_KEYS.chat, JSON.stringify([]));
+    window.localStorage.setItem(STORAGE_KEYS.notifications, JSON.stringify(SEED_NOTIFICATIONS));
   }
   logAudit({
     actor: 'System',

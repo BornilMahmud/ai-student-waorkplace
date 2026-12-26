@@ -97,6 +97,14 @@ export default function Status() {
               {health?.model ?? '—'}
             </TableTd>
           </tr>
+          {health?.models && health.models.length > 0 ? (
+            <tr className="bg-surface/40 transition-colors hover:bg-surface-container">
+              <TableTd>Model rotation</TableTd>
+              <TableTd align="right" mono>
+                {health.models.join(', ')}
+              </TableTd>
+            </tr>
+          ) : null}
           <tr className="bg-surface/40 transition-colors hover:bg-surface-container">
             <TableTd>localStorage Keys</TableTd>
             <TableTd align="right" mono nowrap>

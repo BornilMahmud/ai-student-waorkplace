@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import SectionTabs from '../components/SectionTabs';
+import Pagination, { paginate } from '../components/Pagination';
 import { useToast } from '../components/Toast';
+import { usePersistedState } from '../hooks/usePersistedState';
 import {
   Button,
   EmptyState,
@@ -17,6 +19,7 @@ import {
   getOutcomes,
   getPrograms,
   getRole,
+  importOutcomesBulk,
   updateOutcome,
 } from '../data/repo';
 import type { GraduateOutcome, Role } from '../types';
@@ -48,10 +51,15 @@ export default function Outcomes() {
   const programs = useMemo(() => getPrograms(), []);
   const [role, setRole] = useState<Role>(() => getRole());
   const [outcomes, setOutcomes] = useState<GraduateOutcome[]>(() => getOutcomes());
-  const [programFilter, setProgramFilter] = useState<string>('All');
+  const [programFilter, setProgramFilter] = usePersistedState<string>('zlt_filter_outcomes_program', 'All');
+  const [page, setPage] = useState<number>(1);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formError, setFormError] = useState<string>('');
   const [showForm, setShowForm] = useState<boolean>(false);
+
+  // CSV Import state
+  const [csvText, setCsvText] = useState<string>('');
+  const [showImport, setShowImport] = useState<boolean>(false);
 
   const emptyForm = (): OutcomeFormState => ({
     cohort: '2026-Q2',
@@ -87,6 +95,87 @@ export default function Outcomes() {
     if (programFilter === 'All') return outcomes;
     return outcomes.filter((o) => o.programId === programFilter);
   }, [outcomes, programFilter]);
+
+  const paged = useMemo(() => paginate(filtered, page), [filtered, page]);
+
+  const csvPreview = useMemo(() => {
+    const lines = csvText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0);
+    if (lines.length === 0) return { valid: [] as Array<Omit<GraduateOutcome, 'id'>>, errors: [] as string[] };
+    const startIdx = lines[0].toLowerCase().includes('cohort') ? 1 : 0;
+    const valid: Array<Omit<GraduateOutcome, 'id'>> = [];
+    const errors: string[] = [];
+
+    for (let i = startIdx; i < lines.length; i += 1) {
+      const cols = lines[i].split(',').map((c) => c.trim().replace(/^"|"$/g, ''));
+      const rowNum = i + 1;
+      if (cols.length < 7) {
+        errors.push(`Row ${rowNum}: expected 7 columns (cohort, program, status, employer, role, monthsToHire, skillMatchPct).`);
+        continue;
+      }
+      const [cohort, progRef, statusRaw, employer, roleName, monthsRaw, matchRaw] = cols;
+      const prog = programs.find(
+        (p) =>
+          p.id.toLowerCase() === progRef.toLowerCase() ||
+          p.code.toLowerCase() === progRef.toLowerCase() ||
+          p.name.toLowerCase() === progRef.toLowerCase()
+      );
+      if (!prog) {
+        errors.push(`Row ${rowNum}: unknown program "${progRef}".`);
+        continue;
+      }
+      const status = STATUS_CHOICES.find((s) => s.toLowerCase() === statusRaw.toLowerCase());
+      if (!status) {
+        errors.push(`Row ${rowNum}: invalid status "${statusRaw}" (use Placed, In Process, or Continuing).`);
+        continue;
+      }
+      const skillMatchPct = Number(matchRaw);
+      if (!Number.isFinite(skillMatchPct) || skillMatchPct < 0 || skillMatchPct > 100) {
+        errors.push(`Row ${rowNum}: invalid skill match "${matchRaw}".`);
+        continue;
+      }
+      const monthsToHire = monthsRaw === '' ? null : Number(monthsRaw);
+      if (monthsToHire !== null && (!Number.isFinite(monthsToHire) || monthsToHire < 0)) {
+        errors.push(`Row ${rowNum}: invalid months to hire "${monthsRaw}".`);
+        continue;
+      }
+      if (!cohort || !employer || !roleName) {
+        errors.push(`Row ${rowNum}: cohort, employer, and role are required.`);
+        continue;
+      }
+      valid.push({
+        cohort,
+        programId: prog.id,
+        programName: prog.name,
+        status,
+        employer,
+        role: roleName,
+        monthsToHire,
+        skillMatchPct: Math.round(skillMatchPct),
+      });
+    }
+    return { valid, errors };
+  }, [csvText, programs]);
+
+  const handleImportCsvFile = async (file: File | undefined) => {
+    if (!file) return;
+    setCsvText(await file.text());
+  };
+
+  const handleConfirmImport = () => {
+    if (csvPreview.valid.length === 0) return;
+    try {
+      const added = importOutcomesBulk(csvPreview.valid);
+      setCsvText('');
+      setShowImport(false);
+      showToast(`Imported ${added.length} outcomes.`);
+      sync();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Import failed.');
+    }
+  };
 
   const handleExportCsv = () => {
     downloadCsv(
@@ -191,6 +280,14 @@ export default function Outcomes() {
             <Button variant="secondary" onClick={handleExportCsv}>
               Export CSV
             </Button>
+            {isAdmin && (
+              <Button
+                variant="secondary"
+                onClick={() => setShowImport((prev) => !prev)}
+              >
+                {showImport ? 'Hide CSV Import' : 'Import CSV'}
+              </Button>
+            )}
             {isAdmin && !showForm ? (
               <Button variant="primary" onClick={startAdd}>
                 Add Outcome
@@ -202,13 +299,90 @@ export default function Outcomes() {
 
       <SectionTabs tabs={ADMIN_TABS} />
 
+      {isAdmin && showImport ? (
+        <SurfaceCard className="space-y-4">
+          <h2 className="text-[18px] font-semibold text-on-surface">Import Outcomes CSV</h2>
+          <input
+            type="file"
+            accept=".csv,text/csv"
+            aria-label="Upload outcomes CSV"
+            onChange={(e) => void handleImportCsvFile(e.target.files?.[0])}
+            className="text-[13px] text-on-surface-variant"
+          />
+          <textarea
+            rows={4}
+            placeholder="cohort,program,status,employer,role,monthsToHire,skillMatchPct&#10;2026-Summer,AI-401,Placed,Vertex Labs,ML Engineer,2.0,90"
+            value={csvText}
+            onChange={(e) => setCsvText(e.target.value)}
+            className={`${CONTROL_CLASS} font-mono text-[12px]`}
+          />
+          {csvPreview.errors.length > 0 ? (
+            <div role="alert" className="space-y-1 rounded-[14px] bg-danger-container px-4 py-3 text-[13px] text-on-danger-container">
+              {csvPreview.errors.map((err) => (
+                <div key={err}>{err}</div>
+              ))}
+            </div>
+          ) : null}
+          {csvPreview.valid.length > 0 ? (
+            <div className="space-y-2">
+              <div className="text-[13px] font-medium text-on-surface">
+                Preview: {csvPreview.valid.length} valid row(s)
+              </div>
+              <TableWrapper>
+                <thead>
+                  <tr>
+                    <TableTh>Cohort</TableTh>
+                    <TableTh>Program</TableTh>
+                    <TableTh>Status</TableTh>
+                    <TableTh>Employer</TableTh>
+                    <TableTh>Role</TableTh>
+                  </tr>
+                </thead>
+                <tbody>
+                  {csvPreview.valid.slice(0, 5).map((r, i) => (
+                    <tr key={i}>
+                      <TableTd mono>{r.cohort}</TableTd>
+                      <TableTd>{r.programName}</TableTd>
+                      <TableTd><StatusBadge>{r.status}</StatusBadge></TableTd>
+                      <TableTd>{r.employer}</TableTd>
+                      <TableTd>{r.role}</TableTd>
+                    </tr>
+                  ))}
+                </tbody>
+              </TableWrapper>
+            </div>
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="primary"
+              disabled={csvPreview.valid.length === 0}
+              onClick={handleConfirmImport}
+            >
+              Import {csvPreview.valid.length} row(s)
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setShowImport(false);
+                setCsvText('');
+              }}
+            >
+              Cancel
+            </Button>
+          </div>
+        </SurfaceCard>
+      ) : null}
+
       <SurfaceCard className="flex flex-wrap items-end gap-4">
         <div className="w-full sm:w-64">
           <Field label="Program" htmlFor="outcomes-program-filter">
             <select
               id="outcomes-program-filter"
               value={programFilter}
-              onChange={(e) => setProgramFilter(e.target.value)}
+              onChange={(e) => {
+                setProgramFilter(e.target.value);
+                setPage(1);
+              }}
               className={CONTROL_CLASS}
             >
               <option value="All">All Programs</option>
@@ -370,7 +544,7 @@ export default function Outcomes() {
             </tr>
           </thead>
           <tbody>
-            {filtered.map((o, idx) => (
+            {paged.slice.map((o, idx) => (
               <tr
                 key={o.id}
                 className={`${
@@ -408,6 +582,15 @@ export default function Outcomes() {
           </tbody>
         </TableWrapper>
       )}
+
+      <Pagination
+        page={paged.page}
+        totalPages={paged.totalPages}
+        start={paged.start}
+        end={paged.end}
+        total={paged.total}
+        onPageChange={setPage}
+      />
     </div>
   );
 }

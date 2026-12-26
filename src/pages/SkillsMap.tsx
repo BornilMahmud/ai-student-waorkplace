@@ -1,12 +1,16 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { useRole } from '../App';
 import SectionTabs from '../components/SectionTabs';
+import Pagination, { paginate } from '../components/Pagination';
 import { useToast } from '../components/Toast';
-import { getSkills } from '../data/repo';
+import { usePersistedState } from '../hooks/usePersistedState';
+import { addSkill, getSkills, setSkillArchived } from '../data/repo';
 import { downloadCsv } from '../utils/csv';
 import {
   Button,
   EmptyState,
+  Field,
   GapBadge,
   PageHeader,
   SurfaceCard,
@@ -16,6 +20,7 @@ import {
   getGapLevel,
   type GapLevel,
 } from '../components/ui';
+import type { Skill } from '../types';
 
 type SortKey =
   | 'name'
@@ -37,21 +42,43 @@ const CONTROL_CLASS =
   'min-h-[44px] rounded-[14px] bg-surface-container px-4 py-2 text-[14px] leading-5 text-on-surface placeholder:text-on-surface-variant focus:outline-none focus-visible:bg-surface-high';
 
 export default function SkillsMap() {
-  const skills = useMemo(() => getSkills(), []);
+  const { role } = useRole();
+  const [skills, setSkills] = useState<Skill[]>(() => getSkills());
   const [searchParams, setSearchParams] = useSearchParams();
   const { showToast } = useToast();
 
-  const initialGap = searchParams.get('gap');
-  const validGap: 'All' | GapLevel =
-    initialGap === 'High' || initialGap === 'Medium' || initialGap === 'Low'
-      ? initialGap
-      : 'All';
-
-  const [query, setQuery] = useState<string>(() => searchParams.get('q') ?? '');
-  const [gapFilter, setGapFilter] = useState<'All' | GapLevel>(validGap);
+  const [query, setQuery] = usePersistedState<string>('zlt_filter_skills_q', searchParams.get('q') ?? '');
+  const [gapFilter, setGapFilter] = usePersistedState<'All' | GapLevel>(
+    'zlt_filter_skills_gap',
+    searchParams.get('gap') === 'High' || searchParams.get('gap') === 'Medium' || searchParams.get('gap') === 'Low'
+      ? (searchParams.get('gap') as GapLevel)
+      : 'All'
+  );
+  const [showArchived, setShowArchived] = useState<boolean>(false);
+  const [showAdd, setShowAdd] = useState<boolean>(false);
+  const [newName, setNewName] = useState<string>('');
+  const [newCategory, setNewCategory] = useState<string>('AI Systems');
+  const [newDemand, setNewDemand] = useState<string>('80');
+  const [newCoverage, setNewCoverage] = useState<string>('40');
+  const [newGrowth, setNewGrowth] = useState<string>('30');
+  const [newEmployers, setNewEmployers] = useState<string>('25');
+  const [formError, setFormError] = useState<string>('');
+  const [page, setPage] = useState<number>(1);
   const [sortKey, setSortKey] = useState<SortKey>('priorityScore');
   const [sortAsc, setSortAsc] = useState<boolean>(false);
   const [simCoverage, setSimCoverage] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    const sync = () => setSkills(getSkills());
+    window.addEventListener('zlt-data-change', sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener('zlt-data-change', sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
+
+  const isAdmin = role === 'Admin';
 
   const updateQuery = (next: string) => {
     setQuery(next);
@@ -89,6 +116,7 @@ export default function SkillsMap() {
     });
 
     const filtered = computed.filter((row) => {
+      if (!showArchived && row.archived) return false;
       if (q && !row.name.toLowerCase().includes(q) && !row.category.toLowerCase().includes(q)) {
         return false;
       }
@@ -111,7 +139,40 @@ export default function SkillsMap() {
       }
       return sortAsc ? cmp : -cmp;
     });
-  }, [skills, simCoverage, sortKey, sortAsc, query, gapFilter]);
+  }, [skills, simCoverage, sortKey, sortAsc, query, gapFilter, showArchived]);
+
+  const paged = useMemo(() => paginate(rows, page), [rows, page]);
+
+  const handleAddSkill = (e: FormEvent) => {
+    e.preventDefault();
+    setFormError('');
+    try {
+      const created = addSkill({
+        name: newName,
+        category: newCategory,
+        demand: Number(newDemand) || 0,
+        coverage: Number(newCoverage) || 0,
+        yoyGrowth: Number(newGrowth) || 0,
+        employerCount: Number(newEmployers) || 0,
+      });
+      setNewName('');
+      setShowAdd(false);
+      setSkills(getSkills());
+      showToast(`Added skill ${created.name}.`);
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Unable to add skill.');
+    }
+  };
+
+  const handleArchiveSkill = (id: string, name: string, archived: boolean) => {
+    try {
+      setSkillArchived(id, archived);
+      setSkills(getSkills());
+      showToast(archived ? `Archived ${name}.` : `Restored ${name}.`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Action failed.');
+    }
+  };
 
   const toggleSort = (key: SortKey) => {
     if (sortKey === key) {
@@ -157,17 +218,62 @@ export default function SkillsMap() {
         title="Skills"
         action={
           <>
+            <Button variant="secondary" onClick={() => setShowArchived((v) => !v)}>
+              {showArchived ? 'Hide archived' : 'Show archived'}
+            </Button>
             <Button variant="secondary" onClick={handleExportCsv}>
               Export CSV
             </Button>
             <Button variant="secondary" onClick={resetSim}>
               Reset Sliders
             </Button>
+            {isAdmin && !showAdd ? (
+              <Button variant="primary" onClick={() => setShowAdd(true)}>
+                Add skill
+              </Button>
+            ) : null}
           </>
         }
       />
 
       <SectionTabs tabs={SKILLS_TABS} />
+
+      {isAdmin && showAdd ? (
+        <form onSubmit={handleAddSkill}>
+          <SurfaceCard className="space-y-4">
+            <h2 className="text-[18px] font-semibold text-on-surface">Add skill</h2>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <Field label="Name" htmlFor="sk-name">
+                <input id="sk-name" required value={newName} onChange={(e) => setNewName(e.target.value)} className={`w-full ${CONTROL_CLASS}`} />
+              </Field>
+              <Field label="Category" htmlFor="sk-cat">
+                <input id="sk-cat" value={newCategory} onChange={(e) => setNewCategory(e.target.value)} className={`w-full ${CONTROL_CLASS}`} />
+              </Field>
+              <Field label="Demand (0-100)" htmlFor="sk-dem">
+                <input id="sk-dem" type="number" min={0} max={100} value={newDemand} onChange={(e) => setNewDemand(e.target.value)} className={`w-full ${CONTROL_CLASS}`} />
+              </Field>
+              <Field label="Coverage (0-100)" htmlFor="sk-cov">
+                <input id="sk-cov" type="number" min={0} max={100} value={newCoverage} onChange={(e) => setNewCoverage(e.target.value)} className={`w-full ${CONTROL_CLASS}`} />
+              </Field>
+              <Field label="YoY Growth %" htmlFor="sk-yoy">
+                <input id="sk-yoy" type="number" value={newGrowth} onChange={(e) => setNewGrowth(e.target.value)} className={`w-full ${CONTROL_CLASS}`} />
+              </Field>
+              <Field label="Employers" htmlFor="sk-emp">
+                <input id="sk-emp" type="number" value={newEmployers} onChange={(e) => setNewEmployers(e.target.value)} className={`w-full ${CONTROL_CLASS}`} />
+              </Field>
+            </div>
+            {formError ? (
+              <div role="alert" className="rounded-[14px] bg-danger-container px-4 py-2 text-[13px] text-on-danger-container">
+                {formError}
+              </div>
+            ) : null}
+            <div className="flex gap-2">
+              <Button type="submit" variant="primary">Save skill</Button>
+              <Button variant="secondary" onClick={() => setShowAdd(false)}>Cancel</Button>
+            </div>
+          </SurfaceCard>
+        </form>
+      ) : null}
 
       <SurfaceCard className="flex flex-wrap items-center gap-3 p-4">
         <input
@@ -256,17 +362,17 @@ export default function SkillsMap() {
             </tr>
           </thead>
           <tbody>
-            {rows.map((r, idx) => (
+            {paged.slice.map((r, idx) => (
               <tr
                 key={r.id}
-                className={`${idx % 2 === 1 ? 'bg-surface/40' : ''} transition-colors hover:bg-surface-container`}
+                className={`${idx % 2 === 1 ? 'bg-surface/40' : ''} ${r.archived ? 'opacity-65' : ''} transition-colors hover:bg-surface-container`}
               >
                 <TableTd nowrap>
                   <Link
                     to={`/skills/${r.id}`}
                     className="font-medium text-primary underline-offset-2 hover:underline"
                   >
-                    {r.name}
+                    {r.name}{r.archived ? ' (Archived)' : ''}
                   </Link>
                 </TableTd>
                 <TableTd align="right" mono>
@@ -314,18 +420,37 @@ export default function SkillsMap() {
                   {r.projectedPriority}
                 </TableTd>
                 <TableTd align="right" nowrap>
-                  <Link
-                    to={`/requests?skill=${encodeURIComponent(r.id)}`}
-                    className="ios-press inline-flex min-h-[44px] items-center justify-center rounded-[14px] bg-surface-container px-4 text-[13px] font-medium text-primary transition-colors hover:bg-surface-high"
-                  >
-                    Create request
-                  </Link>
+                  <div className="inline-flex items-center gap-2">
+                    <Link
+                      to={`/requests?skill=${encodeURIComponent(r.id)}`}
+                      className="ios-press inline-flex min-h-[40px] items-center justify-center rounded-[12px] bg-surface-container px-3 text-[13px] font-medium text-primary transition-colors hover:bg-surface-high"
+                    >
+                      Create request
+                    </Link>
+                    {isAdmin ? (
+                      <Button
+                        variant="secondary"
+                        onClick={() => handleArchiveSkill(r.id, r.name, !r.archived)}
+                      >
+                        {r.archived ? 'Restore' : 'Archive'}
+                      </Button>
+                    ) : null}
+                  </div>
                 </TableTd>
               </tr>
             ))}
           </tbody>
         </TableWrapper>
       )}
+
+      <Pagination
+        page={paged.page}
+        totalPages={paged.totalPages}
+        start={paged.start}
+        end={paged.end}
+        total={paged.total}
+        onPageChange={setPage}
+      />
     </div>
   );
 }

@@ -24,11 +24,12 @@ app.use(cors());
 app.use(express.json({ limit: '1mb' }));
 
 app.get('/api/health', (_req, res) => {
-  const { apiKey, model } = getGeminiConfig();
+  const { apiKey, model, models } = getGeminiConfig();
   const payload: HealthResponse = {
     ok: true,
     aiMode: apiKey ? 'live' : 'offline',
     model,
+    models,
     timestamp: new Date().toISOString(),
   };
   res.json(payload);

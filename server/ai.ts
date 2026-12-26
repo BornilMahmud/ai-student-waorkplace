@@ -15,15 +15,34 @@ export const KNOWLEDGE_DOC_TITLES = [
   'DOC-06: Workforce Skills Gap Scoring Formula',
 ] as const;
 
-export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
-const REQUEST_TIMEOUT_MS = 8000;
+export const DEFAULT_GEMINI_MODELS = [
+  'gemini-3.1-flash-lite',
+  'gemini-flash-lite-latest',
+  'gemini-3.5-flash-lite',
+  'gemini-3-flash-preview',
+  'gemma-4-26b-a4b-it',
+  'gemma-4-31b-it',
+] as const;
 
-export function getGeminiConfig(): { apiKey: string | null; model: string } {
+export const DEFAULT_GEMINI_MODEL = DEFAULT_GEMINI_MODELS[0];
+const REQUEST_TIMEOUT_MS = 8000;
+let rotationIndex = 0;
+
+export function getGeminiConfig(): { apiKey: string | null; model: string; models: string[] } {
   const rawKey = process.env.GEMINI_API_KEY?.trim();
-  const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
+  const envModels = process.env.GEMINI_MODELS?.split(',')
+    .map((m) => m.trim())
+    .filter((m) => m.length > 0);
+  const models =
+    envModels && envModels.length > 0
+      ? envModels
+      : process.env.GEMINI_MODEL?.trim()
+        ? [process.env.GEMINI_MODEL.trim(), ...DEFAULT_GEMINI_MODELS.filter((m) => m !== process.env.GEMINI_MODEL?.trim())]
+        : [...DEFAULT_GEMINI_MODELS];
   return {
     apiKey: rawKey && rawKey.length > 0 ? rawKey : null,
-    model,
+    model: models[0] ?? DEFAULT_GEMINI_MODEL,
+    models,
   };
 }
 
@@ -66,7 +85,7 @@ async function callGeminiJson<T>(
   prompt: string,
   validator: (data: unknown) => data is T
 ): Promise<{ data: T; trace: TraceStep[] } | { error: string; trace: TraceStep[] }> {
-  const { apiKey, model } = getGeminiConfig();
+  const { apiKey, models } = getGeminiConfig();
   const trace: TraceStep[] = [];
 
   if (!apiKey) {
@@ -79,97 +98,112 @@ async function callGeminiJson<T>(
     return { error: 'missing_api_key', trace };
   }
 
-  const startCall = Date.now();
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  // Rotate starting index across calls to spread free-tier quota
+  const startIdx = rotationIndex % models.length;
+  rotationIndex = (rotationIndex + 1) % models.length;
+  const orderedModels = [...models.slice(startIdx), ...models.slice(0, startIdx)];
+  const deadline = Date.now() + 14000;
 
-  try {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-      model
-    )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  for (const model of orderedModels.slice(0, 4)) {
+    const remaining = deadline - Date.now();
+    if (remaining < 1000) break;
+    const perModelTimeout = Math.min(REQUEST_TIMEOUT_MS, remaining);
+    const startCall = Date.now();
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), perModelTimeout);
 
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal: controller.signal,
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: {
-          temperature: 0.2,
-          responseMimeType: 'application/json',
-        },
-      }),
-    });
+    try {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+        model
+      )}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-    const elapsed = Date.now() - startCall;
+      const isGemma = model.toLowerCase().startsWith('gemma');
+      const generationConfig: Record<string, unknown> = { temperature: 0.2 };
+      if (!isGemma) {
+        generationConfig.responseMimeType = 'application/json';
+      }
 
-    if (!response.ok) {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          generationConfig,
+        }),
+      });
+
+      const elapsed = Date.now() - startCall;
+
+      if (!response.ok) {
+        trace.push({
+          step: 'Model call',
+          source: model,
+          result: `HTTP ${response.status}; rotating`,
+          durationMs: elapsed,
+        });
+        continue;
+      }
+
+      const payload = (await response.json()) as {
+        candidates?: Array<{
+          content?: { parts?: Array<{ text?: string }> };
+        }>;
+      };
+
+      const text = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!text) {
+        trace.push({
+          step: 'Parse response',
+          source: model,
+          result: 'Empty response; rotating',
+          durationMs: elapsed,
+        });
+        continue;
+      }
+
+      const parsed = JSON.parse(extractJsonText(text)) as unknown;
+      const validateStart = Date.now();
+      if (!validator(parsed)) {
+        trace.push({
+          step: 'Validate JSON',
+          source: model,
+          result: 'Invalid schema; rotating',
+          durationMs: Math.max(1, Date.now() - validateStart),
+        });
+        continue;
+      }
+
       trace.push({
         step: 'Model call',
         source: model,
-        result: `HTTP ${response.status}; fallback`,
+        result: 'Valid JSON received',
         durationMs: elapsed,
       });
-      return { error: `http_${response.status}`, trace };
-    }
-
-    const payload = (await response.json()) as {
-      candidates?: Array<{
-        content?: { parts?: Array<{ text?: string }> };
-      }>;
-    };
-
-    const text = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!text) {
-      trace.push({
-        step: 'Parse response',
-        source: model,
-        result: 'Empty response; fallback',
-        durationMs: elapsed,
-      });
-      return { error: 'empty_response', trace };
-    }
-
-    const parsed = JSON.parse(extractJsonText(text)) as unknown;
-    const validateStart = Date.now();
-    if (!validator(parsed)) {
       trace.push({
         step: 'Validate JSON',
         source: 'Schema check',
-        result: 'Invalid schema; fallback',
+        result: 'Passed',
         durationMs: Math.max(1, Date.now() - validateStart),
       });
-      return { error: 'invalid_schema', trace };
+
+      return { data: parsed, trace };
+    } catch (err) {
+      const elapsed = Date.now() - startCall;
+      const isAbort = err instanceof Error && err.name === 'AbortError';
+      const safeMsg = err instanceof Error ? redactSecrets(err.message) : 'unknown';
+      trace.push({
+        step: 'Model call',
+        source: model,
+        result: isAbort ? `Timeout (${perModelTimeout}ms); rotating` : `Error (${safeMsg}); rotating`,
+        durationMs: elapsed,
+      });
+    } finally {
+      clearTimeout(timer);
     }
-
-    trace.push({
-      step: 'Model call',
-      source: model,
-      result: 'Valid JSON received',
-      durationMs: elapsed,
-    });
-    trace.push({
-      step: 'Validate JSON',
-      source: 'Schema check',
-      result: 'Passed',
-      durationMs: Math.max(1, Date.now() - validateStart),
-    });
-
-    return { data: parsed, trace };
-  } catch (err) {
-    const elapsed = Date.now() - startCall;
-    const isAbort = err instanceof Error && err.name === 'AbortError';
-    const safeMsg = err instanceof Error ? redactSecrets(err.message) : 'unknown';
-    trace.push({
-      step: 'Model call',
-      source: model,
-      result: isAbort ? `Timeout (${REQUEST_TIMEOUT_MS}ms); fallback` : `Error (${safeMsg}); fallback`,
-      durationMs: elapsed,
-    });
-    return { error: isAbort ? 'timeout' : 'network_error', trace };
-  } finally {
-    clearTimeout(timer);
   }
+
+  return { error: 'all_models_failed', trace };
 }
 
 export async function runPlanner(input: {

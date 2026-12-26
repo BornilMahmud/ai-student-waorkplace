@@ -15,6 +15,7 @@ import {
   getRequests,
   getRole,
   resetSeedData,
+  restoreBackupJson,
 } from '../data/repo';
 import type { AlignmentRequest, RequestStatus, Role } from '../types';
 
@@ -44,6 +45,9 @@ export default function Admin() {
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const [confirmOverrideId, setConfirmOverrideId] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState<boolean>(false);
+  const [restoreText, setRestoreText] = useState<string>('');
+  const [restoreError, setRestoreError] = useState<string>('');
+  const [confirmRestore, setConfirmRestore] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
   const [message, setMessage] = useState<string>('');
 
@@ -118,6 +122,50 @@ export default function Admin() {
     setMessage('Demo data reset.');
     showToast('Demo data reset.');
     sync();
+  };
+
+  const handleRestoreFile = async (file: File | undefined) => {
+    if (!file) return;
+    setRestoreError('');
+    try {
+      const text = await file.text();
+      setRestoreText(text);
+    } catch {
+      setRestoreError('Could not read file.');
+    }
+  };
+
+  const validateRestore = () => {
+    setRestoreError('');
+    try {
+      const parsed = JSON.parse(restoreText) as Record<string, unknown>;
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error('Root must be a JSON object.');
+      }
+      if (!Array.isArray(parsed.requests)) {
+        throw new Error('Missing valid "requests" array.');
+      }
+      setConfirmRestore(true);
+    } catch (err) {
+      setConfirmRestore(false);
+      setRestoreError(err instanceof Error ? err.message : 'Invalid JSON backup.');
+    }
+  };
+
+  const executeRestore = () => {
+    setRestoreError('');
+    try {
+      const summary = restoreBackupJson(restoreText);
+      setRestoreText('');
+      setConfirmRestore(false);
+      const msg = `Backup restored (${summary.requests} requests, ${summary.outcomes} outcomes).`;
+      setMessage(msg);
+      showToast(msg);
+      sync();
+    } catch (err) {
+      setConfirmRestore(false);
+      setRestoreError(err instanceof Error ? err.message : 'Restore failed.');
+    }
   };
 
   return (
@@ -265,6 +313,58 @@ export default function Admin() {
           })}
         </tbody>
       </TableWrapper>
+
+      {isAdmin && (
+        <section className="space-y-3 rounded-[20px] bg-surface-low p-5">
+          <h2 className="text-[18px] font-semibold text-on-surface">Restore JSON backup</h2>
+          <div className="flex flex-wrap items-center gap-3">
+            <input
+              type="file"
+              accept=".json,application/json"
+              aria-label="Upload JSON backup"
+              onChange={(e) => void handleRestoreFile(e.target.files?.[0])}
+              className="text-[13px] text-on-surface-variant"
+            />
+          </div>
+          <textarea
+            rows={4}
+            placeholder='Paste exported JSON backup (must contain "requests" array)...'
+            value={restoreText}
+            onChange={(e) => {
+              setRestoreText(e.target.value);
+              setConfirmRestore(false);
+              setRestoreError('');
+            }}
+            className="w-full rounded-[14px] bg-surface-container px-4 py-2.5 font-mono text-[12px] text-on-surface"
+          />
+          {restoreError ? (
+            <div role="alert" className="rounded-[14px] bg-danger-container px-4 py-2.5 text-[13px] font-medium text-on-danger-container">
+              {restoreError}
+            </div>
+          ) : null}
+          {confirmRestore ? (
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="text-[13px] font-medium text-on-surface">
+                Replace current data with this backup?
+              </span>
+              <Button variant="primary" onClick={executeRestore}>
+                Confirm restore
+              </Button>
+              <Button variant="secondary" onClick={() => setConfirmRestore(false)}>
+                Cancel
+              </Button>
+            </div>
+          ) : (
+            <Button
+              variant="secondary"
+              disabled={!restoreText.trim()}
+              onClick={validateRestore}
+            >
+              Validate & restore
+            </Button>
+          )}
+        </section>
+      )}
     </div>
   );
 }

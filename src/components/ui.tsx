@@ -411,6 +411,7 @@ const STATUS_TEXT_MAP: Record<string, string> = {
   'Provider Accepted': 'text-success',
   'Provider Rejected': 'text-danger',
   Completed: 'text-success',
+  Cancelled: 'text-on-surface-variant',
   Placed: 'text-success',
   'In Process': 'text-primary',
   Continuing: 'text-on-surface-variant',

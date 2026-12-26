@@ -6,7 +6,8 @@ export type RequestStatus =
   | 'User Confirmed'
   | 'Provider Accepted'
   | 'Provider Rejected'
-  | 'Completed';
+  | 'Completed'
+  | 'Cancelled';
 
 export type AiMode = 'live' | 'Offline estimate';
 
@@ -26,6 +27,7 @@ export interface Program {
   enrolled: number;
   coveredSkillIds: string[];
   avgPlacementRate: number;
+  archived?: boolean;
 }
 
 export interface Skill {
@@ -38,6 +40,7 @@ export interface Skill {
   yoyGrowth: number;
   employerCount: number;
   priorityScore: number;
+  archived?: boolean;
 }
 
 export interface TimelineEvent {
@@ -110,7 +113,7 @@ export interface AuditEntry {
   actor: string;
   role: Role;
   action: string;
-  entityType: 'Request' | 'Role' | 'System' | 'AI' | 'Outcome' | 'Plan';
+  entityType: 'Request' | 'Role' | 'System' | 'AI' | 'Outcome' | 'Plan' | 'Program' | 'Skill' | 'Settings' | 'Notification';
   entityId: string;
   summary: string;
 }
@@ -183,5 +186,21 @@ export interface HealthResponse {
   ok: boolean;
   aiMode: 'live' | 'offline';
   model: string;
+  models?: string[];
   timestamp: string;
+}
+
+export interface UserSettings {
+  displayName: string;
+  defaultRole: Role;
+}
+
+export interface AppNotification {
+  id: string;
+  timestamp: string;
+  role: Role;
+  title: string;
+  summary: string;
+  link: string;
+  read: boolean;
 }

@@ -2,6 +2,9 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { createRequest, getPrograms, getRequests, getSkills } from '../data/repo';
 import { useToast } from '../components/Toast';
+import Pagination, { paginate } from '../components/Pagination';
+import { usePersistedState } from '../hooks/usePersistedState';
+import { useUnsavedWarning } from '../hooks/useUnsavedWarning';
 import { downloadCsv } from '../utils/csv';
 import type { AlignmentRequest, RequestStatus } from '../types';
 import {
@@ -23,6 +26,7 @@ const STATUS_OPTIONS: Array<'All' | RequestStatus> = [
   'Provider Accepted',
   'Provider Rejected',
   'Completed',
+  'Cancelled',
 ];
 
 const INPUT_CLASS =
@@ -47,9 +51,13 @@ export default function Requests() {
   );
 
   const [requests, setRequests] = useState<AlignmentRequest[]>(() => getRequests());
-  const [searchQuery, setSearchQuery] = useState<string>('');
-  const [statusFilter, setStatusFilter] = useState<'All' | RequestStatus>(validStatus);
-  const [programFilter, setProgramFilter] = useState<string>('All');
+  const [searchQuery, setSearchQuery] = usePersistedState<string>('zlt_filter_req_search', '');
+  const [statusFilter, setStatusFilter] = usePersistedState<'All' | RequestStatus>(
+    'zlt_filter_req_status',
+    validStatus
+  );
+  const [programFilter, setProgramFilter] = usePersistedState<string>('zlt_filter_req_program', 'All');
+  const [page, setPage] = useState<number>(1);
 
   const [title, setTitle] = useState<string>(() =>
     matchedUrlSkill ? `Address ${matchedUrlSkill.name} gap` : ''
@@ -62,6 +70,7 @@ export default function Requests() {
   );
   const [description, setDescription] = useState<string>('');
   const [error, setError] = useState<string>('');
+  useUnsavedWarning(title.trim().length > 0 || description.trim().length > 0);
 
   useEffect(() => {
     const sync = () => setRequests(getRequests());
@@ -119,6 +128,8 @@ export default function Requests() {
       return true;
     });
   }, [requests, searchQuery, statusFilter, programFilter, programs]);
+
+  const paged = useMemo(() => paginate(filteredRequests, page), [filteredRequests, page]);
 
   const toggleSkill = (id: string) => {
     setSkillIds((prev) =>
@@ -358,7 +369,7 @@ export default function Requests() {
               </tr>
             </thead>
             <tbody>
-              {filteredRequests.map((r, idx) => (
+              {paged.slice.map((r, idx) => (
                 <tr
                   key={r.id}
                   className={`${idx % 2 === 1 ? 'bg-surface/40 ' : ''}transition-colors hover:bg-surface-container`}
@@ -395,6 +406,15 @@ export default function Requests() {
             </tbody>
           </TableWrapper>
         )}
+
+        <Pagination
+          page={paged.page}
+          totalPages={paged.totalPages}
+          start={paged.start}
+          end={paged.end}
+          total={paged.total}
+          onPageChange={setPage}
+        />
       </section>
     </div>
   );

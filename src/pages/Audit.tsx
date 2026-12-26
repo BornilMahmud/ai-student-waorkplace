@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import SectionTabs from '../components/SectionTabs';
+import Pagination, { paginate } from '../components/Pagination';
+import { usePersistedState } from '../hooks/usePersistedState';
 import {
   Button,
   EmptyState,
@@ -25,10 +27,11 @@ const CONTROL_CLASS =
 
 export default function Audit() {
   const [entries, setEntries] = useState<AuditEntry[]>(() => getAuditLog());
-  const [roleFilter, setRoleFilter] = useState<'All' | Role>('All');
-  const [actionFilter, setActionFilter] = useState<string>('All');
-  const [dateFrom, setDateFrom] = useState<string>('');
-  const [dateTo, setDateTo] = useState<string>('');
+  const [roleFilter, setRoleFilter] = usePersistedState<'All' | Role>('zlt_filter_audit_role', 'All');
+  const [actionFilter, setActionFilter] = usePersistedState<string>('zlt_filter_audit_action', 'All');
+  const [dateFrom, setDateFrom] = usePersistedState<string>('zlt_filter_audit_from', '');
+  const [dateTo, setDateTo] = usePersistedState<string>('zlt_filter_audit_to', '');
+  const [page, setPage] = useState<number>(1);
 
   useEffect(() => {
     const sync = () => setEntries(getAuditLog());
@@ -57,6 +60,8 @@ export default function Audit() {
       return true;
     });
   }, [entries, roleFilter, actionFilter, dateFrom, dateTo]);
+
+  const paged = useMemo(() => paginate(filtered, page), [filtered, page]);
 
   const hasFilters =
     roleFilter !== 'All' || actionFilter !== 'All' || dateFrom !== '' || dateTo !== '';
@@ -150,7 +155,7 @@ export default function Audit() {
             </tr>
           </thead>
           <tbody>
-            {filtered.map((e, idx) => (
+            {paged.slice.map((e, idx) => (
               <tr
                 key={e.id}
                 className={`${
@@ -177,6 +182,15 @@ export default function Audit() {
           </tbody>
         </TableWrapper>
       )}
+
+      <Pagination
+        page={paged.page}
+        totalPages={paged.totalPages}
+        start={paged.start}
+        end={paged.end}
+        total={paged.total}
+        onPageChange={setPage}
+      />
     </div>
   );
 }

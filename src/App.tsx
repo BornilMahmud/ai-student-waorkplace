@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
-import { getRole, setRole as saveRole } from './data/repo';
+import { getRole, getUnreadNotificationCount, setRole as saveRole } from './data/repo';
 import type { Role } from './types';
 import { BottomSheet, EmptyState, PageHeader } from './components/ui';
 import DemoAccountSheet from './components/DemoAccountSheet';
@@ -23,6 +23,11 @@ import Outcomes from './pages/Outcomes';
 import Audit from './pages/Audit';
 import Features from './pages/Features';
 import Status from './pages/Status';
+import Search from './pages/Search';
+import Notifications from './pages/Notifications';
+import Report from './pages/Report';
+import Settings from './pages/Settings';
+import Help from './pages/Help';
 
 interface RoleContextValue {
   role: Role;
@@ -153,13 +158,20 @@ function RoleSelector({
 
 export default function App() {
   const [role, setRoleState] = useState<Role>(() => getRole());
+  const [unreadCount, setUnreadCount] = useState<number>(() =>
+    getUnreadNotificationCount(getRole())
+  );
   const [menuOpen, setMenuOpen] = useState(false);
   const [accountsOpen, setAccountsOpen] = useState(false);
   const { pathname } = useLocation();
   const activeAccount = getActiveDemoAccount(role);
 
   useEffect(() => {
-    const syncRole = () => setRoleState(getRole());
+    const syncRole = () => {
+      const nextRole = getRole();
+      setRoleState(nextRole);
+      setUnreadCount(getUnreadNotificationCount(nextRole));
+    };
     window.addEventListener('storage', syncRole);
     window.addEventListener('zlt-role-change', syncRole);
     window.addEventListener('zlt-data-change', syncRole);
@@ -186,7 +198,7 @@ export default function App() {
         <ToastProvider>
           <div className="flex min-h-screen flex-col bg-surface text-on-surface lg:flex-row">
             {/* Desktop Left Inset Navigation Rail */}
-            <aside className="hidden lg:flex lg:w-[264px] lg:shrink-0 lg:flex-col lg:p-4">
+            <aside className="hidden print:hidden lg:flex lg:w-[264px] lg:shrink-0 lg:flex-col lg:p-4">
               <div className="sticky top-4 flex h-[calc(100vh-32px)] flex-col rounded-[24px] bg-surface-low p-4">
                 <div className="px-2 pb-5 pt-1">
                   <Link to="/" className="block rounded-[12px] py-1">
@@ -250,17 +262,52 @@ export default function App() {
                     <ThemeToggle />
                   </div>
 
-                  <div className="flex flex-col gap-1 rounded-[16px] bg-surface-container p-2">
+                  <div className="flex flex-col gap-0.5 rounded-[16px] bg-surface-container p-2">
+                    <Link
+                      to="/search"
+                      className="ios-press flex min-h-[36px] items-center justify-between rounded-[10px] px-3 text-[13px] font-medium text-on-surface-variant hover:bg-surface-high hover:text-on-surface"
+                    >
+                      <span>Search</span>
+                      <span aria-hidden="true" className="opacity-60">›</span>
+                    </Link>
+                    <Link
+                      to="/notifications"
+                      className="ios-press flex min-h-[36px] items-center justify-between rounded-[10px] px-3 text-[13px] font-medium text-on-surface-variant hover:bg-surface-high hover:text-on-surface"
+                    >
+                      <span>Notifications{unreadCount > 0 ? ` (${unreadCount})` : ''}</span>
+                      <span aria-hidden="true" className="opacity-60">›</span>
+                    </Link>
+                    <Link
+                      to="/report"
+                      className="ios-press flex min-h-[36px] items-center justify-between rounded-[10px] px-3 text-[13px] font-medium text-on-surface-variant hover:bg-surface-high hover:text-on-surface"
+                    >
+                      <span>Report</span>
+                      <span aria-hidden="true" className="opacity-60">›</span>
+                    </Link>
+                    <Link
+                      to="/settings"
+                      className="ios-press flex min-h-[36px] items-center justify-between rounded-[10px] px-3 text-[13px] font-medium text-on-surface-variant hover:bg-surface-high hover:text-on-surface"
+                    >
+                      <span>Settings</span>
+                      <span aria-hidden="true" className="opacity-60">›</span>
+                    </Link>
+                    <Link
+                      to="/help"
+                      className="ios-press flex min-h-[36px] items-center justify-between rounded-[10px] px-3 text-[13px] font-medium text-on-surface-variant hover:bg-surface-high hover:text-on-surface"
+                    >
+                      <span>Help</span>
+                      <span aria-hidden="true" className="opacity-60">›</span>
+                    </Link>
                     <Link
                       to="/features"
-                      className="ios-press flex min-h-[40px] items-center justify-between rounded-[12px] px-3 text-[13px] font-medium text-on-surface-variant hover:bg-surface-high hover:text-on-surface"
+                      className="ios-press flex min-h-[36px] items-center justify-between rounded-[10px] px-3 text-[13px] font-medium text-on-surface-variant hover:bg-surface-high hover:text-on-surface"
                     >
                       <span>Features</span>
                       <span aria-hidden="true" className="opacity-60">›</span>
                     </Link>
                     <Link
                       to="/status"
-                      className="ios-press flex min-h-[40px] items-center justify-between rounded-[12px] px-3 text-[13px] font-medium text-on-surface-variant hover:bg-surface-high hover:text-on-surface"
+                      className="ios-press flex min-h-[36px] items-center justify-between rounded-[10px] px-3 text-[13px] font-medium text-on-surface-variant hover:bg-surface-high hover:text-on-surface"
                     >
                       <span>System Status</span>
                       <span aria-hidden="true" className="opacity-60">›</span>
@@ -274,7 +321,7 @@ export default function App() {
             </aside>
 
             {/* Mobile Top Header */}
-            <header className="flex items-center justify-between gap-3 px-4 pb-2 pt-safe lg:hidden">
+            <header className="flex items-center justify-between gap-3 px-4 pb-2 pt-safe print:hidden lg:hidden">
               <Link to="/" className="min-w-0">
                 <div className="truncate text-[17px] leading-5 font-bold tracking-tight text-on-surface">
                   Workforce Alignment
@@ -316,6 +363,11 @@ export default function App() {
                   <Route path="/audit" element={<Audit />} />
                   <Route path="/features" element={<Features />} />
                   <Route path="/status" element={<Status />} />
+                  <Route path="/search" element={<Search />} />
+                  <Route path="/notifications" element={<Notifications />} />
+                  <Route path="/report" element={<Report />} />
+                  <Route path="/settings" element={<Settings />} />
+                  <Route path="/help" element={<Help />} />
                   <Route
                     path="*"
                     element={
@@ -343,7 +395,7 @@ export default function App() {
             {/* Mobile Solid Bottom Navigation Bar (No Glass/Blur) */}
             <nav
               aria-label="Primary mobile"
-              className="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 bg-surface-low px-2 pt-2 pb-safe lg:hidden"
+              className="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 bg-surface-low px-2 pt-2 pb-safe print:hidden lg:hidden"
             >
               {NAV_ITEMS.map((item) => {
                 const active = isSectionActive(pathname, item.match);
@@ -404,17 +456,52 @@ export default function App() {
                   <ThemeToggle />
                 </div>
 
-                <div className="flex flex-col gap-1.5 rounded-[20px] bg-surface-container p-2">
+                <div className="flex flex-col gap-1 rounded-[20px] bg-surface-container p-2">
+                  <Link
+                    to="/search"
+                    className="ios-press flex min-h-[44px] items-center justify-between rounded-[14px] px-4 text-[15px] font-medium text-on-surface hover:bg-surface-high"
+                  >
+                    <span>Search</span>
+                    <span aria-hidden="true" className="text-on-surface-variant">›</span>
+                  </Link>
+                  <Link
+                    to="/notifications"
+                    className="ios-press flex min-h-[44px] items-center justify-between rounded-[14px] px-4 text-[15px] font-medium text-on-surface hover:bg-surface-high"
+                  >
+                    <span>Notifications{unreadCount > 0 ? ` (${unreadCount})` : ''}</span>
+                    <span aria-hidden="true" className="text-on-surface-variant">›</span>
+                  </Link>
+                  <Link
+                    to="/report"
+                    className="ios-press flex min-h-[44px] items-center justify-between rounded-[14px] px-4 text-[15px] font-medium text-on-surface hover:bg-surface-high"
+                  >
+                    <span>Report</span>
+                    <span aria-hidden="true" className="text-on-surface-variant">›</span>
+                  </Link>
+                  <Link
+                    to="/settings"
+                    className="ios-press flex min-h-[44px] items-center justify-between rounded-[14px] px-4 text-[15px] font-medium text-on-surface hover:bg-surface-high"
+                  >
+                    <span>Settings</span>
+                    <span aria-hidden="true" className="text-on-surface-variant">›</span>
+                  </Link>
+                  <Link
+                    to="/help"
+                    className="ios-press flex min-h-[44px] items-center justify-between rounded-[14px] px-4 text-[15px] font-medium text-on-surface hover:bg-surface-high"
+                  >
+                    <span>Help</span>
+                    <span aria-hidden="true" className="text-on-surface-variant">›</span>
+                  </Link>
                   <Link
                     to="/features"
-                    className="ios-press flex min-h-[48px] items-center justify-between rounded-[14px] px-4 text-[15px] font-medium text-on-surface hover:bg-surface-high"
+                    className="ios-press flex min-h-[44px] items-center justify-between rounded-[14px] px-4 text-[15px] font-medium text-on-surface hover:bg-surface-high"
                   >
                     <span>Features</span>
                     <span aria-hidden="true" className="text-on-surface-variant">›</span>
                   </Link>
                   <Link
                     to="/status"
-                    className="ios-press flex min-h-[48px] items-center justify-between rounded-[14px] px-4 text-[15px] font-medium text-on-surface hover:bg-surface-high"
+                    className="ios-press flex min-h-[44px] items-center justify-between rounded-[14px] px-4 text-[15px] font-medium text-on-surface hover:bg-surface-high"
                   >
                     <span>System Status</span>
                     <span aria-hidden="true" className="text-on-surface-variant">›</span>
