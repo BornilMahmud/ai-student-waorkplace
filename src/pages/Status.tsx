@@ -1,4 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
+import {
+  Button,
+  PageHeader,
+  StatusBadge,
+  TableTd,
+  TableTh,
+  TableWrapper,
+} from '../components/ui';
 import { getStorageStats } from '../data/repo';
 import type { HealthResponse } from '../types';
 
@@ -39,68 +47,82 @@ export default function Status() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-neutral-300 pb-4">
-        <h1 className="text-2xl font-semibold text-black">Status</h1>
-        <button
-          type="button"
-          disabled={loading}
-          onClick={() => void checkHealth()}
-          className="border border-black bg-black px-4 py-2 text-sm text-white hover:bg-neutral-800 disabled:bg-neutral-400"
-        >
-          {loading ? 'Checking...' : 'Refresh'}
-        </button>
-      </div>
+      <PageHeader
+        title="Status"
+        action={
+          <Button variant="primary" disabled={loading} onClick={() => void checkHealth()}>
+            {loading ? 'Checking...' : 'Refresh'}
+          </Button>
+        }
+      />
 
       {error && (
-        <div className="border border-black bg-neutral-100 px-3 py-2 text-sm text-black">
+        <div
+          role="alert"
+          className="rounded-[6px] border border-black bg-neutral-50 px-4 py-3 text-[14px] leading-5 text-black"
+        >
           {error}
         </div>
       )}
 
-      <section className="overflow-x-auto border border-neutral-300 bg-white">
-        <table className="w-full border-collapse text-left text-sm">
-          <thead className="border-b border-neutral-300 bg-neutral-100 text-xs uppercase text-neutral-700">
-            <tr>
-              <th className="border-r border-neutral-200 px-3 py-2">Check</th>
-              <th className="px-3 py-2">Value</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr className="border-t border-neutral-200">
-              <td className="border-r border-neutral-200 px-3 py-2 text-black">Health</td>
-              <td className="px-3 py-2 font-mono text-xs text-black">
-                {httpCode !== null ? `HTTP ${httpCode}${health?.ok ? ' OK' : ''}` : '—'}
-              </td>
-            </tr>
-            <tr className="border-t border-neutral-200">
-              <td className="border-r border-neutral-200 px-3 py-2 text-black">AI Mode</td>
-              <td className="px-3 py-2 font-mono text-xs text-black">
-                {health ? (health.aiMode === 'live' ? 'live' : 'Offline estimate') : '—'}
-              </td>
-            </tr>
-            <tr className="border-t border-neutral-200">
-              <td className="border-r border-neutral-200 px-3 py-2 text-black">Model</td>
-              <td className="px-3 py-2 font-mono text-xs text-black">{health?.model ?? '—'}</td>
-            </tr>
-            <tr className="border-t border-neutral-200">
-              <td className="border-r border-neutral-200 px-3 py-2 text-black">localStorage Keys</td>
-              <td className="px-3 py-2 font-mono text-xs text-black">{stats.keys}</td>
-            </tr>
-            <tr className="border-t border-neutral-200">
-              <td className="border-r border-neutral-200 px-3 py-2 text-black">localStorage Bytes</td>
-              <td className="px-3 py-2 font-mono text-xs text-black">{stats.approxBytes}</td>
-            </tr>
-            <tr className="border-t border-neutral-200">
-              <td className="border-r border-neutral-200 px-3 py-2 text-black">Requests</td>
-              <td className="px-3 py-2 font-mono text-xs text-black">{stats.requestCount}</td>
-            </tr>
-            <tr className="border-t border-neutral-200">
-              <td className="border-r border-neutral-200 px-3 py-2 text-black">Audit Entries</td>
-              <td className="px-3 py-2 font-mono text-xs text-black">{stats.auditCount}</td>
-            </tr>
-          </tbody>
-        </table>
-      </section>
+      <TableWrapper>
+        <thead>
+          <tr>
+            <TableTh>Check</TableTh>
+            <TableTh align="right">Value</TableTh>
+          </tr>
+        </thead>
+        <tbody>
+          <tr className="hover:bg-neutral-50">
+            <TableTd>Health</TableTd>
+            <TableTd align="right" mono nowrap>
+              {httpCode !== null ? `HTTP ${httpCode}${health?.ok ? ' OK' : ''}` : '—'}
+            </TableTd>
+          </tr>
+          <tr className="hover:bg-neutral-50">
+            <TableTd>AI Mode</TableTd>
+            <TableTd align="right" nowrap>
+              {health ? (
+                <StatusBadge>
+                  {health.aiMode === 'live' ? 'live' : 'Offline estimate'}
+                </StatusBadge>
+              ) : (
+                '—'
+              )}
+            </TableTd>
+          </tr>
+          <tr className="hover:bg-neutral-50">
+            <TableTd>Model</TableTd>
+            <TableTd align="right" mono nowrap>
+              {health?.model ?? '—'}
+            </TableTd>
+          </tr>
+          <tr className="hover:bg-neutral-50">
+            <TableTd>localStorage Keys</TableTd>
+            <TableTd align="right" mono nowrap>
+              {stats.keys}
+            </TableTd>
+          </tr>
+          <tr className="hover:bg-neutral-50">
+            <TableTd>localStorage Bytes</TableTd>
+            <TableTd align="right" mono nowrap>
+              {stats.approxBytes}
+            </TableTd>
+          </tr>
+          <tr className="hover:bg-neutral-50">
+            <TableTd>Requests</TableTd>
+            <TableTd align="right" mono nowrap>
+              {stats.requestCount}
+            </TableTd>
+          </tr>
+          <tr className="hover:bg-neutral-50">
+            <TableTd>Audit Entries</TableTd>
+            <TableTd align="right" mono nowrap>
+              {stats.auditCount}
+            </TableTd>
+          </tr>
+        </tbody>
+      </TableWrapper>
     </div>
   );
 }

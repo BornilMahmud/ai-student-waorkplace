@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState } from 'react';
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { getRole, setRole as saveRole } from './data/repo';
 import type { Role } from './types';
+import { EmptyState, PageHeader } from './components/ui';
 import Home from './pages/Home';
 import SkillsMap from './pages/SkillsMap';
 import Programs from './pages/Programs';
@@ -71,42 +72,57 @@ export default function App() {
 
   return (
     <RoleContext.Provider value={{ role, setRole: handleRoleChange }}>
-      <div className="min-h-screen flex flex-col bg-white text-black font-sans">
+      <div className="flex min-h-screen flex-col bg-white font-sans text-black">
         <header className="border-b border-neutral-300 bg-white">
-          <div className="mx-auto flex max-w-[1100px] flex-wrap items-center justify-between gap-4 px-5 py-4">
-            <nav aria-label="Primary" className="flex flex-wrap items-center gap-2">
-              {NAV_ITEMS.map((item) => {
-                const active = isSectionActive(pathname, item.match);
-                return (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    className={`border px-3 py-1.5 text-sm whitespace-nowrap ${
-                      active
-                        ? 'border-black bg-black text-white'
-                        : 'border-neutral-300 bg-white text-black hover:bg-neutral-100'
-                    }`}
-                  >
-                    {item.label}
-                  </NavLink>
-                );
-              })}
-            </nav>
+          <div className="mx-auto flex max-w-[1100px] flex-wrap items-center justify-between gap-4 px-4 py-4">
+            <div className="flex flex-wrap items-center gap-6">
+              <Link
+                to="/"
+                className="whitespace-nowrap text-[16px] leading-6 font-semibold text-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+              >
+                Workforce Alignment
+              </Link>
+
+              <nav aria-label="Primary" className="flex flex-wrap items-center gap-6">
+                {NAV_ITEMS.map((item) => {
+                  const active = isSectionActive(pathname, item.match);
+                  return (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      className={`whitespace-nowrap border-b-2 pb-1 text-[14px] leading-5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black ${
+                        active
+                          ? 'border-black font-semibold text-black'
+                          : 'border-transparent text-neutral-600 hover:border-neutral-400 hover:text-black'
+                      }`}
+                    >
+                      {item.label}
+                    </NavLink>
+                  );
+                })}
+              </nav>
+            </div>
 
             <div className="flex items-center gap-2">
-              <span className="text-xs uppercase text-neutral-600">Role</span>
-              <div className="flex border border-neutral-300" role="group" aria-label="Role">
+              <span className="text-xs font-medium uppercase tracking-wide text-neutral-600">
+                Role
+              </span>
+              <div
+                className="flex overflow-hidden rounded-[6px] border border-neutral-300"
+                role="group"
+                aria-label="Role"
+              >
                 {ROLES.map((r, idx) => (
                   <button
                     key={r}
                     type="button"
                     onClick={() => handleRoleChange(r)}
-                    className={`px-3 py-1.5 text-xs ${
+                    className={`px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-black ${
                       idx > 0 ? 'border-l border-neutral-300' : ''
                     } ${
                       role === r
                         ? 'bg-black text-white'
-                        : 'bg-white text-black hover:bg-neutral-100'
+                        : 'bg-white text-black hover:bg-neutral-50'
                     }`}
                   >
                     {r}
@@ -117,7 +133,7 @@ export default function App() {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1100px] flex-1 px-5 py-8">
+        <main className="mx-auto w-full max-w-[1100px] flex-1 px-4 py-8">
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/skills" element={<SkillsMap />} />
@@ -135,14 +151,19 @@ export default function App() {
             <Route
               path="*"
               element={
-                <div className="space-y-4">
-                  <h1 className="text-2xl font-semibold text-black">Not Found</h1>
-                  <Link
-                    to="/"
-                    className="inline-block border border-neutral-900 bg-white px-4 py-2 text-sm text-black hover:bg-neutral-100"
-                  >
-                    Dashboard
-                  </Link>
+                <div className="space-y-6">
+                  <PageHeader
+                    title="Not Found"
+                    action={
+                      <Link
+                        to="/"
+                        className="inline-flex items-center justify-center rounded-[6px] border border-neutral-300 bg-white px-4 py-2 text-[14px] leading-5 font-medium text-black hover:border-neutral-400 hover:bg-neutral-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+                      >
+                        Dashboard
+                      </Link>
+                    }
+                  />
+                  <EmptyState message="Page not found." />
                 </div>
               }
             />
@@ -150,11 +171,17 @@ export default function App() {
         </main>
 
         <footer className="border-t border-neutral-300 bg-white">
-          <div className="mx-auto flex max-w-[1100px] items-center gap-6 px-5 py-4 text-xs">
-            <Link to="/features" className="text-neutral-700 hover:text-black underline">
+          <div className="mx-auto flex max-w-[1100px] flex-wrap items-center gap-6 px-4 py-4 text-[14px] leading-5">
+            <Link
+              to="/features"
+              className="text-neutral-700 underline hover:text-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+            >
               Features
             </Link>
-            <Link to="/status" className="text-neutral-700 hover:text-black underline">
+            <Link
+              to="/status"
+              className="text-neutral-700 underline hover:text-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+            >
               Status
             </Link>
           </div>

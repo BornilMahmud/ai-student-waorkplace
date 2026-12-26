@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { PageHeader, TableTd, TableTh, TableWrapper } from '../components/ui';
 
 const CLAIMS = [
   { id: 'F01', claim: 'No login.', route: '/', expected: 'All 13 routes load directly.' },
@@ -16,38 +17,37 @@ const CLAIMS = [
 export default function Features() {
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold text-black">Features</h1>
+      <PageHeader title="Features" />
 
-      <div className="overflow-x-auto border border-neutral-300 bg-white">
-        <table className="w-full border-collapse text-left text-sm">
-          <thead className="border-b border-neutral-300 bg-neutral-100 text-xs uppercase text-neutral-700">
-            <tr>
-              <th className="border-r border-neutral-200 px-3 py-2">ID</th>
-              <th className="border-r border-neutral-200 px-3 py-2">Claim</th>
-              <th className="border-r border-neutral-200 px-3 py-2">Route</th>
-              <th className="px-3 py-2">Expected Result</th>
+      <TableWrapper>
+        <thead>
+          <tr>
+            <TableTh>ID</TableTh>
+            <TableTh>Claim</TableTh>
+            <TableTh>Route</TableTh>
+            <TableTh>Expected Result</TableTh>
+          </tr>
+        </thead>
+        <tbody>
+          {CLAIMS.map((row) => (
+            <tr key={row.id} className="hover:bg-neutral-50">
+              <TableTd mono nowrap>
+                {row.id}
+              </TableTd>
+              <TableTd nowrap>{row.claim}</TableTd>
+              <TableTd nowrap>
+                <Link
+                  to={row.route}
+                  className="font-mono text-xs text-black underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+                >
+                  {row.route}
+                </Link>
+              </TableTd>
+              <TableTd>{row.expected}</TableTd>
             </tr>
-          </thead>
-          <tbody>
-            {CLAIMS.map((row) => (
-              <tr key={row.id} className="border-t border-neutral-200">
-                <td className="border-r border-neutral-200 px-3 py-2 font-mono text-xs text-black whitespace-nowrap">
-                  {row.id}
-                </td>
-                <td className="border-r border-neutral-200 px-3 py-2 font-medium text-black whitespace-nowrap">
-                  {row.claim}
-                </td>
-                <td className="border-r border-neutral-200 px-3 py-2 whitespace-nowrap">
-                  <Link to={row.route} className="font-mono text-xs text-black underline">
-                    {row.route}
-                  </Link>
-                </td>
-                <td className="px-3 py-2 text-neutral-900">{row.expected}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+          ))}
+        </tbody>
+      </TableWrapper>
     </div>
   );
 }

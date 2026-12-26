@@ -1,6 +1,15 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import SectionTabs from '../components/SectionTabs';
 import TraceTable from '../components/TraceTable';
+import {
+  Button,
+  Field,
+  PageHeader,
+  StatusBadge,
+  TableTd,
+  TableTh,
+  TableWrapper,
+} from '../components/ui';
 import { getKnowledgeDocs, getRole, logAudit } from '../data/repo';
 import type { AssistantResponse } from '../types';
 
@@ -9,6 +18,9 @@ const AI_TABS = [
   { label: 'Assistant', to: '/assistant' },
   { label: 'Insights', to: '/insights' },
 ];
+
+const CONTROL_CLASS =
+  'w-full rounded-[6px] border border-neutral-300 bg-white px-3 py-2 text-[14px] leading-5 text-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black';
 
 export default function Assistant() {
   const docs = useMemo(() => getKnowledgeDocs(), []);
@@ -62,62 +74,48 @@ export default function Assistant() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold text-black">Assistant</h1>
-        {result && (
-          <span className="border border-neutral-900 bg-neutral-100 px-2 py-1 text-xs text-black">
-            {result.mode}
-          </span>
-        )}
-      </div>
+      <PageHeader
+        title="Assistant"
+        badge={result ? <StatusBadge>{result.mode}</StatusBadge> : undefined}
+      />
 
       <SectionTabs tabs={AI_TABS} />
 
       <form
         onSubmit={handleSubmit}
-        className="space-y-4 border border-neutral-300 bg-neutral-100 p-5"
+        className="space-y-4 rounded-[6px] border border-neutral-300 bg-neutral-50 p-6"
       >
-        <label className="flex flex-col gap-1 text-xs font-medium uppercase text-neutral-700">
-          Question
+        <Field label="Question" htmlFor="assistant-question" error={error || undefined}>
           <textarea
+            id="assistant-question"
             rows={2}
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             required
-            className="border border-neutral-400 bg-white px-3 py-2 text-sm font-normal normal-case text-black"
+            className={CONTROL_CLASS}
           />
-        </label>
+        </Field>
 
-        <div>
-          <button
-            type="submit"
-            disabled={loading}
-            className="border border-black bg-black px-4 py-2 text-sm text-white hover:bg-neutral-800 disabled:bg-neutral-400"
-          >
+        <div className="pt-2">
+          <Button type="submit" variant="primary" disabled={loading}>
             {loading ? 'Running...' : 'Ask'}
-          </button>
+          </Button>
         </div>
       </form>
 
-      {error && (
-        <div className="border border-black bg-neutral-100 px-3 py-2 text-sm text-black">
-          {error}
-        </div>
-      )}
-
       {result && (
-        <div className="space-y-6">
-          <section className="space-y-4 border border-neutral-300 bg-white p-4">
-            <p className="text-sm leading-relaxed text-black">{result.answer}</p>
-            <div className="border-t border-neutral-200 pt-3">
-              <h2 className="mb-2 text-xs font-semibold uppercase text-neutral-700">
+        <div className="space-y-8">
+          <section className="space-y-4 rounded-[6px] border border-neutral-300 bg-white p-6">
+            <p className="text-[14px] leading-5 text-black">{result.answer}</p>
+            <div className="border-t border-neutral-200 pt-4">
+              <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-600">
                 Citations
               </h2>
-              <ul className="space-y-1">
+              <ul className="space-y-2">
                 {result.citations.map((title) => (
                   <li
                     key={title}
-                    className="border border-neutral-300 bg-neutral-100 px-2.5 py-1 font-mono text-xs text-black"
+                    className="rounded-[4px] border border-neutral-300 bg-neutral-50 px-3 py-2 font-mono text-xs text-black"
                   >
                     {title}
                   </li>
@@ -126,37 +124,31 @@ export default function Assistant() {
             </div>
           </section>
 
-          <section className="space-y-2">
-            <h2 className="text-sm font-semibold uppercase text-neutral-700">Trace</h2>
+          <section className="space-y-4">
+            <h2 className="text-[16px] leading-6 font-semibold text-black">Trace</h2>
             <TraceTable trace={result.trace} />
           </section>
         </div>
       )}
 
-      <section className="space-y-2">
-        <h2 className="text-sm font-semibold uppercase text-neutral-700">Documents</h2>
-        <div className="overflow-x-auto border border-neutral-300 bg-white">
-          <table className="w-full border-collapse text-left text-sm">
-            <thead className="border-b border-neutral-300 bg-neutral-100 text-xs uppercase text-neutral-700">
-              <tr>
-                <th className="border-r border-neutral-200 px-3 py-2">Title</th>
-                <th className="px-3 py-2">Content</th>
+      <section className="space-y-4">
+        <h2 className="text-[16px] leading-6 font-semibold text-black">Documents</h2>
+        <TableWrapper>
+          <thead>
+            <tr>
+              <TableTh>Title</TableTh>
+              <TableTh>Content</TableTh>
+            </tr>
+          </thead>
+          <tbody>
+            {docs.map((doc) => (
+              <tr key={doc.id} className="align-top hover:bg-neutral-50">
+                <TableTd nowrap>{doc.title}</TableTd>
+                <TableTd>{doc.content}</TableTd>
               </tr>
-            </thead>
-            <tbody>
-              {docs.map((doc) => (
-                <tr key={doc.id} className="border-t border-neutral-200 align-top">
-                  <td className="border-r border-neutral-200 px-3 py-2 font-medium text-black whitespace-nowrap">
-                    {doc.title}
-                  </td>
-                  <td className="px-3 py-2 text-xs leading-relaxed text-neutral-700">
-                    {doc.content}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </tbody>
+        </TableWrapper>
       </section>
     </div>
   );

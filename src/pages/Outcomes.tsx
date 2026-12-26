@@ -1,5 +1,13 @@
 import { useMemo } from 'react';
 import SectionTabs from '../components/SectionTabs';
+import {
+  EmptyState,
+  PageHeader,
+  StatusBadge,
+  TableTd,
+  TableTh,
+  TableWrapper,
+} from '../components/ui';
 import { getOutcomes } from '../data/repo';
 
 const ADMIN_TABS = [
@@ -13,50 +21,48 @@ export default function Outcomes() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold text-black">Outcomes</h1>
+      <PageHeader title="Outcomes" />
 
       <SectionTabs tabs={ADMIN_TABS} />
 
-      <div className="overflow-x-auto border border-neutral-300 bg-white">
-        <table className="w-full border-collapse text-left text-sm">
-          <thead className="border-b border-neutral-300 bg-neutral-100 text-xs uppercase text-neutral-700">
+      {outcomes.length === 0 ? (
+        <EmptyState message="No outcomes." />
+      ) : (
+        <TableWrapper>
+          <thead>
             <tr>
-              <th className="border-r border-neutral-200 px-3 py-2">Cohort</th>
-              <th className="border-r border-neutral-200 px-3 py-2">Program</th>
-              <th className="border-r border-neutral-200 px-3 py-2">Placement</th>
-              <th className="border-r border-neutral-200 px-3 py-2">Employer</th>
-              <th className="border-r border-neutral-200 px-3 py-2">Role</th>
-              <th className="border-r border-neutral-200 px-3 py-2">Months to Hire</th>
-              <th className="px-3 py-2">Skill Match %</th>
+              <TableTh>Cohort</TableTh>
+              <TableTh>Program</TableTh>
+              <TableTh>Placement</TableTh>
+              <TableTh>Employer</TableTh>
+              <TableTh>Role</TableTh>
+              <TableTh align="right">Months to Hire</TableTh>
+              <TableTh align="right">Skill Match %</TableTh>
             </tr>
           </thead>
           <tbody>
             {outcomes.map((o) => (
-              <tr key={o.id} className="border-t border-neutral-200">
-                <td className="border-r border-neutral-200 px-3 py-2 font-mono text-xs text-neutral-700 whitespace-nowrap">
+              <tr key={o.id} className="hover:bg-neutral-50">
+                <TableTd mono nowrap>
                   {o.cohort}
-                </td>
-                <td className="border-r border-neutral-200 px-3 py-2 text-black whitespace-nowrap">
-                  {o.programName}
-                </td>
-                <td className="border-r border-neutral-200 px-3 py-2 text-xs text-black whitespace-nowrap">
-                  {o.status}
-                </td>
-                <td className="border-r border-neutral-200 px-3 py-2 text-black whitespace-nowrap">
-                  {o.employer}
-                </td>
-                <td className="border-r border-neutral-200 px-3 py-2 text-neutral-900 whitespace-nowrap">
-                  {o.role}
-                </td>
-                <td className="border-r border-neutral-200 px-3 py-2 font-mono text-xs text-black">
+                </TableTd>
+                <TableTd nowrap>{o.programName}</TableTd>
+                <TableTd nowrap>
+                  <StatusBadge>{o.status}</StatusBadge>
+                </TableTd>
+                <TableTd nowrap>{o.employer}</TableTd>
+                <TableTd nowrap>{o.role}</TableTd>
+                <TableTd align="right" mono nowrap>
                   {o.monthsToHire !== null ? o.monthsToHire : '—'}
-                </td>
-                <td className="px-3 py-2 font-mono text-xs text-black">{o.skillMatchPct}%</td>
+                </TableTd>
+                <TableTd align="right" mono nowrap>
+                  {o.skillMatchPct}%
+                </TableTd>
               </tr>
             ))}
           </tbody>
-        </table>
-      </div>
+        </TableWrapper>
+      )}
     </div>
   );
 }

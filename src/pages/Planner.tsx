@@ -1,6 +1,15 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import SectionTabs from '../components/SectionTabs';
 import TraceTable from '../components/TraceTable';
+import {
+  Button,
+  Field,
+  PageHeader,
+  StatusBadge,
+  TableTd,
+  TableTh,
+  TableWrapper,
+} from '../components/ui';
 import { getPrograms, getRole, getSkills, logAudit } from '../data/repo';
 import type { PlannerResponse } from '../types';
 
@@ -9,6 +18,9 @@ const AI_TABS = [
   { label: 'Assistant', to: '/assistant' },
   { label: 'Insights', to: '/insights' },
 ];
+
+const CONTROL_CLASS =
+  'w-full rounded-[6px] border border-neutral-300 bg-white px-3 py-2 text-[14px] leading-5 text-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black';
 
 export default function Planner() {
   const programs = useMemo(() => getPrograms(), []);
@@ -67,126 +79,103 @@ export default function Planner() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold text-black">Planner</h1>
-        {result && (
-          <span className="border border-neutral-900 bg-neutral-100 px-2 py-1 text-xs text-black">
-            {result.mode}
-          </span>
-        )}
-      </div>
+      <PageHeader
+        title="Planner"
+        badge={result ? <StatusBadge>{result.mode}</StatusBadge> : undefined}
+      />
 
       <SectionTabs tabs={AI_TABS} />
 
       <form
         onSubmit={handleSubmit}
-        className="space-y-4 border border-neutral-300 bg-neutral-100 p-5"
+        className="space-y-4 rounded-[6px] border border-neutral-300 bg-neutral-50 p-6"
       >
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <label className="flex flex-col gap-1 text-xs font-medium uppercase text-neutral-700">
-            Program
-            <select
-              value={programId}
-              onChange={(e) => setProgramId(e.target.value)}
-              className="border border-neutral-400 bg-white px-3 py-2 text-sm font-normal normal-case text-black"
-            >
-              {programs.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-xs font-medium uppercase text-neutral-700">
-            Target Role
-            <input
-              type="text"
-              value={targetRole}
-              onChange={(e) => setTargetRole(e.target.value)}
-              required
-              className="border border-neutral-400 bg-white px-3 py-2 text-sm font-normal normal-case text-black"
-            />
-          </label>
-        </div>
+        <Field label="Program" htmlFor="planner-program">
+          <select
+            id="planner-program"
+            value={programId}
+            onChange={(e) => setProgramId(e.target.value)}
+            className={CONTROL_CLASS}
+          >
+            {programs.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </Field>
 
-        <label className="flex flex-col gap-1 text-xs font-medium uppercase text-neutral-700">
-          Focus
+        <Field label="Target Role" htmlFor="planner-role">
+          <input
+            id="planner-role"
+            type="text"
+            value={targetRole}
+            onChange={(e) => setTargetRole(e.target.value)}
+            required
+            className={CONTROL_CLASS}
+          />
+        </Field>
+
+        <Field label="Focus" htmlFor="planner-focus" error={error || undefined}>
           <textarea
+            id="planner-focus"
             rows={2}
             value={focusNotes}
             onChange={(e) => setFocusNotes(e.target.value)}
-            className="border border-neutral-400 bg-white px-3 py-2 text-sm font-normal normal-case text-black"
+            className={CONTROL_CLASS}
           />
-        </label>
+        </Field>
 
-        <div>
-          <button
-            type="submit"
-            disabled={loading}
-            className="border border-black bg-black px-4 py-2 text-sm text-white hover:bg-neutral-800 disabled:bg-neutral-400"
-          >
+        <div className="pt-2">
+          <Button type="submit" variant="primary" disabled={loading}>
             {loading ? 'Running...' : 'Run Planner'}
-          </button>
+          </Button>
         </div>
       </form>
 
-      {error && (
-        <div className="border border-black bg-neutral-100 px-3 py-2 text-sm text-black">
-          {error}
-        </div>
-      )}
-
       {result && (
-        <div className="space-y-6">
-          <div className="border border-neutral-300 bg-white p-4 text-sm text-black">
+        <div className="space-y-8">
+          <section className="rounded-[6px] border border-neutral-300 bg-white p-6 text-[14px] leading-5 text-black">
             {result.overview}
-          </div>
-
-          <section className="space-y-2">
-            <h2 className="text-sm font-semibold uppercase text-neutral-700">12-Week Roadmap</h2>
-            <div className="overflow-x-auto border border-neutral-300 bg-white">
-              <table className="w-full border-collapse text-left text-sm">
-                <thead className="border-b border-neutral-300 bg-neutral-100 text-xs uppercase text-neutral-700">
-                  <tr>
-                    <th className="border-r border-neutral-200 px-3 py-2">Phase</th>
-                    <th className="border-r border-neutral-200 px-3 py-2">Focus</th>
-                    <th className="border-r border-neutral-200 px-3 py-2">Deliverables</th>
-                    <th className="px-3 py-2">Weeks</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {result.phases.map((p, idx) => (
-                    <tr key={`${p.phase}-${idx}`} className="border-t border-neutral-200">
-                      <td className="border-r border-neutral-200 px-3 py-2 font-medium text-black whitespace-nowrap">
-                        {p.phase}
-                      </td>
-                      <td className="border-r border-neutral-200 px-3 py-2 text-neutral-900">
-                        {p.focus}
-                      </td>
-                      <td className="border-r border-neutral-200 px-3 py-2 text-neutral-700">
-                        {p.deliverables.join('; ')}
-                      </td>
-                      <td className="px-3 py-2 font-mono text-xs text-black">{p.weeks}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
           </section>
 
-          <section className="space-y-2">
-            <h2 className="text-sm font-semibold uppercase text-neutral-700">Skills</h2>
+          <section className="space-y-4">
+            <h2 className="text-[16px] leading-6 font-semibold text-black">12-Week Roadmap</h2>
+            <TableWrapper>
+              <thead>
+                <tr>
+                  <TableTh>Phase</TableTh>
+                  <TableTh>Focus</TableTh>
+                  <TableTh>Deliverables</TableTh>
+                  <TableTh align="right">Weeks</TableTh>
+                </tr>
+              </thead>
+              <tbody>
+                {result.phases.map((p, idx) => (
+                  <tr key={`${p.phase}-${idx}`} className="hover:bg-neutral-50">
+                    <TableTd nowrap>{p.phase}</TableTd>
+                    <TableTd>{p.focus}</TableTd>
+                    <TableTd>{p.deliverables.join('; ')}</TableTd>
+                    <TableTd align="right" mono nowrap>
+                      {p.weeks}
+                    </TableTd>
+                  </tr>
+                ))}
+              </tbody>
+            </TableWrapper>
+          </section>
+
+          <section className="space-y-4">
+            <h2 className="text-[16px] leading-6 font-semibold text-black">Skills</h2>
             <div className="flex flex-wrap gap-2">
               {result.skillsToAdd.map((s) => (
-                <span key={s} className="border border-neutral-400 bg-neutral-100 px-2.5 py-1 text-xs text-black">
-                  {s}
-                </span>
+                <StatusBadge key={s}>{s}</StatusBadge>
               ))}
             </div>
           </section>
 
-          <section className="space-y-2">
-            <h2 className="text-sm font-semibold uppercase text-neutral-700">Trace</h2>
+          <section className="space-y-4">
+            <h2 className="text-[16px] leading-6 font-semibold text-black">Trace</h2>
             <TraceTable trace={result.trace} />
           </section>
         </div>

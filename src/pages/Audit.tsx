@@ -1,5 +1,13 @@
 import { useEffect, useState } from 'react';
 import SectionTabs from '../components/SectionTabs';
+import {
+  EmptyState,
+  PageHeader,
+  StatusBadge,
+  TableTd,
+  TableTh,
+  TableWrapper,
+} from '../components/ui';
 import { getAuditLog } from '../data/repo';
 import type { AuditEntry } from '../types';
 
@@ -26,58 +34,48 @@ export default function Audit() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold text-black">Audit</h1>
+      <PageHeader title="Audit" />
 
       <SectionTabs tabs={ADMIN_TABS} />
 
-      <div className="overflow-x-auto border border-neutral-300 bg-white">
-        <table className="w-full border-collapse text-left text-sm">
-          <thead className="border-b border-neutral-300 bg-neutral-100 text-xs uppercase text-neutral-700">
+      {entries.length === 0 ? (
+        <EmptyState message="No entries." />
+      ) : (
+        <TableWrapper>
+          <thead>
             <tr>
-              <th className="border-r border-neutral-200 px-3 py-2">Timestamp</th>
-              <th className="border-r border-neutral-200 px-3 py-2">Actor</th>
-              <th className="border-r border-neutral-200 px-3 py-2">Role</th>
-              <th className="border-r border-neutral-200 px-3 py-2">Action</th>
-              <th className="border-r border-neutral-200 px-3 py-2">Entity</th>
-              <th className="border-r border-neutral-200 px-3 py-2">ID</th>
-              <th className="px-3 py-2">Summary</th>
+              <TableTh>Timestamp</TableTh>
+              <TableTh>Actor</TableTh>
+              <TableTh>Role</TableTh>
+              <TableTh>Action</TableTh>
+              <TableTh>Entity</TableTh>
+              <TableTh>ID</TableTh>
+              <TableTh>Summary</TableTh>
             </tr>
           </thead>
           <tbody>
-            {entries.length === 0 ? (
-              <tr>
-                <td colSpan={7} className="px-3 py-6 text-center text-neutral-600">
-                  No entries.
-                </td>
+            {entries.map((e) => (
+              <tr key={e.id} className="hover:bg-neutral-50">
+                <TableTd mono nowrap>
+                  {e.timestamp.replace('T', ' ').slice(0, 19)}
+                </TableTd>
+                <TableTd nowrap>{e.actor}</TableTd>
+                <TableTd nowrap>
+                  <StatusBadge>{e.role}</StatusBadge>
+                </TableTd>
+                <TableTd mono nowrap>
+                  {e.action}
+                </TableTd>
+                <TableTd nowrap>{e.entityType}</TableTd>
+                <TableTd mono nowrap>
+                  {e.entityId}
+                </TableTd>
+                <TableTd>{e.summary}</TableTd>
               </tr>
-            ) : (
-              entries.map((e) => (
-                <tr key={e.id} className="border-t border-neutral-200">
-                  <td className="border-r border-neutral-200 px-3 py-2 font-mono text-xs text-neutral-700 whitespace-nowrap">
-                    {e.timestamp.replace('T', ' ').slice(0, 19)}
-                  </td>
-                  <td className="border-r border-neutral-200 px-3 py-2 text-black whitespace-nowrap">
-                    {e.actor}
-                  </td>
-                  <td className="border-r border-neutral-200 px-3 py-2 text-xs text-neutral-700 whitespace-nowrap">
-                    {e.role}
-                  </td>
-                  <td className="border-r border-neutral-200 px-3 py-2 font-mono text-xs text-black whitespace-nowrap">
-                    {e.action}
-                  </td>
-                  <td className="border-r border-neutral-200 px-3 py-2 text-xs text-neutral-700 whitespace-nowrap">
-                    {e.entityType}
-                  </td>
-                  <td className="border-r border-neutral-200 px-3 py-2 font-mono text-xs text-black whitespace-nowrap">
-                    {e.entityId}
-                  </td>
-                  <td className="px-3 py-2 text-neutral-900">{e.summary}</td>
-                </tr>
-              ))
-            )}
+            ))}
           </tbody>
-        </table>
-      </div>
+        </TableWrapper>
+      )}
     </div>
   );
 }

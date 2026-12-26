@@ -1,6 +1,14 @@
 import { useEffect, useState } from 'react';
 import SectionTabs from '../components/SectionTabs';
 import {
+  Button,
+  PageHeader,
+  StatusBadge,
+  TableTd,
+  TableTh,
+  TableWrapper,
+} from '../components/ui';
+import {
   adminOverrideStatus,
   exportAllData,
   getRequests,
@@ -23,6 +31,9 @@ const STATUS_OPTIONS: RequestStatus[] = [
   'Provider Rejected',
   'Completed',
 ];
+
+const COMPACT_CONTROL_CLASS =
+  'rounded-[6px] border border-neutral-300 bg-white px-2.5 py-1.5 text-[14px] leading-5 text-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-500';
 
 export default function Admin() {
   const [role, setRole] = useState<Role>(() => getRole());
@@ -88,114 +99,116 @@ export default function Admin() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold text-black">Overrides</h1>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={handleExport}
-            className="border border-neutral-900 bg-white px-4 py-2 text-sm text-black hover:bg-neutral-100"
-          >
-            Export JSON
-          </button>
-          <button
-            type="button"
-            disabled={!isAdmin}
-            onClick={handleReset}
-            className="border border-black bg-black px-4 py-2 text-sm text-white hover:bg-neutral-800 disabled:border-neutral-400 disabled:bg-neutral-300 disabled:text-neutral-700"
-          >
-            Reset Demo Data
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        title="Overrides"
+        action={
+          <>
+            <Button variant="secondary" onClick={handleExport}>
+              Export JSON
+            </Button>
+            <Button variant="primary" disabled={!isAdmin} onClick={handleReset}>
+              Reset Demo Data
+            </Button>
+          </>
+        }
+      />
 
       <SectionTabs tabs={ADMIN_TABS} />
 
       {!isAdmin && (
-        <div className="border border-neutral-400 bg-neutral-100 px-3 py-2 text-sm text-black">
+        <div
+          role="status"
+          className="rounded-[6px] border border-neutral-300 bg-neutral-50 px-4 py-3 text-[14px] leading-5 text-black"
+        >
           Admin role required.
         </div>
       )}
 
       {error && (
-        <div className="border border-black bg-neutral-100 px-3 py-2 text-sm text-black">
+        <div
+          role="alert"
+          className="rounded-[6px] border border-black bg-neutral-50 px-4 py-3 text-[14px] leading-5 text-black"
+        >
           {error}
         </div>
       )}
 
       {message && (
-        <div className="border border-neutral-900 bg-white px-3 py-2 text-sm text-black">
+        <div
+          role="status"
+          className="rounded-[6px] border border-neutral-400 bg-white px-4 py-3 text-[14px] leading-5 text-black"
+        >
           {message}
         </div>
       )}
 
-      <div className="overflow-x-auto border border-neutral-300 bg-white">
-        <table className="w-full border-collapse text-left text-sm">
-          <thead className="border-b border-neutral-300 bg-neutral-100 text-xs uppercase text-neutral-700">
-            <tr>
-              <th className="border-r border-neutral-200 px-3 py-2">ID</th>
-              <th className="border-r border-neutral-200 px-3 py-2">Title</th>
-              <th className="border-r border-neutral-200 px-3 py-2">Current</th>
-              <th className="border-r border-neutral-200 px-3 py-2">Next Status</th>
-              <th className="border-r border-neutral-200 px-3 py-2">Reason</th>
-              <th className="px-3 py-2">Action</th>
+      <TableWrapper>
+        <thead>
+          <tr>
+            <TableTh>ID</TableTh>
+            <TableTh>Title</TableTh>
+            <TableTh>Current</TableTh>
+            <TableTh>Next Status</TableTh>
+            <TableTh>Reason</TableTh>
+            <TableTh>Action</TableTh>
+          </tr>
+        </thead>
+        <tbody>
+          {requests.map((req) => (
+            <tr key={req.id} className="hover:bg-neutral-50">
+              <TableTd mono nowrap>
+                {req.id}
+              </TableTd>
+              <TableTd>{req.title}</TableTd>
+              <TableTd nowrap>
+                <StatusBadge>{req.status}</StatusBadge>
+              </TableTd>
+              <TableTd nowrap>
+                <select
+                  aria-label={`Next status for ${req.id}`}
+                  disabled={!isAdmin}
+                  value={targetStatus[req.id] ?? req.status}
+                  onChange={(e) =>
+                    setTargetStatus((prev) => ({
+                      ...prev,
+                      [req.id]: e.target.value as RequestStatus,
+                    }))
+                  }
+                  className={COMPACT_CONTROL_CLASS}
+                >
+                  {STATUS_OPTIONS.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </TableTd>
+              <TableTd nowrap>
+                <input
+                  type="text"
+                  aria-label={`Reason for ${req.id}`}
+                  disabled={!isAdmin}
+                  value={reasons[req.id] ?? ''}
+                  onChange={(e) =>
+                    setReasons((prev) => ({ ...prev, [req.id]: e.target.value }))
+                  }
+                  className={`${COMPACT_CONTROL_CLASS} w-40`}
+                />
+              </TableTd>
+              <TableTd nowrap>
+                <Button
+                  variant="secondary"
+                  disabled={!isAdmin}
+                  onClick={() => handleOverride(req)}
+                  className="px-3 py-1.5 text-xs"
+                >
+                  Override
+                </Button>
+              </TableTd>
             </tr>
-          </thead>
-          <tbody>
-            {requests.map((req) => (
-              <tr key={req.id} className="border-t border-neutral-200">
-                <td className="border-r border-neutral-200 px-3 py-2 font-mono text-xs text-neutral-700 whitespace-nowrap">
-                  {req.id}
-                </td>
-                <td className="border-r border-neutral-200 px-3 py-2 text-black">{req.title}</td>
-                <td className="border-r border-neutral-200 px-3 py-2 text-xs text-black whitespace-nowrap">
-                  {req.status}
-                </td>
-                <td className="border-r border-neutral-200 px-3 py-2">
-                  <select
-                    disabled={!isAdmin}
-                    value={targetStatus[req.id] ?? req.status}
-                    onChange={(e) =>
-                      setTargetStatus((prev) => ({
-                        ...prev,
-                        [req.id]: e.target.value as RequestStatus,
-                      }))
-                    }
-                    className="border border-neutral-400 bg-white px-2 py-1 text-xs text-black disabled:bg-neutral-100"
-                  >
-                    {STATUS_OPTIONS.map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                  </select>
-                </td>
-                <td className="border-r border-neutral-200 px-3 py-2">
-                  <input
-                    type="text"
-                    disabled={!isAdmin}
-                    value={reasons[req.id] ?? ''}
-                    onChange={(e) =>
-                      setReasons((prev) => ({ ...prev, [req.id]: e.target.value }))
-                    }
-                    className="w-40 border border-neutral-400 bg-white px-2 py-1 text-xs text-black disabled:bg-neutral-100"
-                  />
-                </td>
-                <td className="px-3 py-2 whitespace-nowrap">
-                  <button
-                    type="button"
-                    disabled={!isAdmin}
-                    onClick={() => handleOverride(req)}
-                    className="border border-neutral-900 bg-white px-2.5 py-1 text-xs text-black hover:bg-neutral-100 disabled:border-neutral-300 disabled:text-neutral-500"
-                  >
-                    Override
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+          ))}
+        </tbody>
+      </TableWrapper>
     </div>
   );
 }

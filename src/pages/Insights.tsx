@@ -1,6 +1,15 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import SectionTabs from '../components/SectionTabs';
 import TraceTable from '../components/TraceTable';
+import {
+  Button,
+  Field,
+  PageHeader,
+  StatusBadge,
+  TableTd,
+  TableTh,
+  TableWrapper,
+} from '../components/ui';
 import { getOutcomes, getPrograms, getRole, getSkills, logAudit } from '../data/repo';
 import type { InsightsResponse } from '../types';
 
@@ -9,6 +18,9 @@ const AI_TABS = [
   { label: 'Assistant', to: '/assistant' },
   { label: 'Insights', to: '/insights' },
 ];
+
+const CONTROL_CLASS =
+  'w-full rounded-[6px] border border-neutral-300 bg-white px-3 py-2 text-[14px] leading-5 text-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black';
 
 export default function Insights() {
   const programs = useMemo(() => getPrograms(), []);
@@ -19,7 +31,8 @@ export default function Insights() {
   const [error, setError] = useState<string>('');
   const [result, setResult] = useState<InsightsResponse | null>(null);
 
-  const handleRun = async () => {
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
     setLoading(true);
     setError('');
     try {
@@ -55,91 +68,78 @@ export default function Insights() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold text-black">Insights</h1>
-        {result && (
-          <span className="border border-neutral-900 bg-neutral-100 px-2 py-1 text-xs text-black">
-            {result.mode}
-          </span>
-        )}
-      </div>
+      <PageHeader
+        title="Insights"
+        badge={result ? <StatusBadge>{result.mode}</StatusBadge> : undefined}
+      />
 
       <SectionTabs tabs={AI_TABS} />
 
-      <div className="flex flex-wrap items-end gap-4 border border-neutral-300 bg-neutral-100 p-5">
-        <label className="flex min-w-[240px] flex-1 flex-col gap-1 text-xs font-medium uppercase text-neutral-700">
-          Focus
+      <form
+        onSubmit={handleSubmit}
+        className="space-y-4 rounded-[6px] border border-neutral-300 bg-neutral-50 p-6"
+      >
+        <Field label="Focus" htmlFor="insights-focus" error={error || undefined}>
           <select
+            id="insights-focus"
             value={focus}
             onChange={(e) => setFocus(e.target.value)}
-            className="border border-neutral-400 bg-white px-3 py-2 text-sm font-normal normal-case text-black"
+            className={CONTROL_CLASS}
           >
             <option value="Overall Workforce Alignment">Overall Workforce Alignment</option>
             <option value="High-Priority Skill Gaps">High-Priority Skill Gaps</option>
             <option value="Graduate Placement Velocity">Graduate Placement Velocity</option>
           </select>
-        </label>
-        <button
-          type="button"
-          disabled={loading}
-          onClick={() => void handleRun()}
-          className="border border-black bg-black px-4 py-2 text-sm text-white hover:bg-neutral-800 disabled:bg-neutral-400"
-        >
-          {loading ? 'Running...' : 'Generate Insights'}
-        </button>
-      </div>
+        </Field>
 
-      {error && (
-        <div className="border border-black bg-neutral-100 px-3 py-2 text-sm text-black">
-          {error}
+        <div className="pt-2">
+          <Button type="submit" variant="primary" disabled={loading}>
+            {loading ? 'Running...' : 'Generate Insights'}
+          </Button>
         </div>
-      )}
+      </form>
 
       {result && (
-        <div className="space-y-6">
-          <div className="border border-neutral-300 bg-white p-4 text-sm text-black">
+        <div className="space-y-8">
+          <section className="rounded-[6px] border border-neutral-300 bg-white p-6 text-[14px] leading-5 text-black">
             {result.summary}
-          </div>
-
-          <section className="space-y-2">
-            <h2 className="text-sm font-semibold uppercase text-neutral-700">Findings</h2>
-            <div className="overflow-x-auto border border-neutral-300 bg-white">
-              <table className="w-full border-collapse text-left text-sm">
-                <thead className="border-b border-neutral-300 bg-neutral-100 text-xs uppercase text-neutral-700">
-                  <tr>
-                    <th className="border-r border-neutral-200 px-3 py-2">Area</th>
-                    <th className="border-r border-neutral-200 px-3 py-2">Metric</th>
-                    <th className="px-3 py-2">Detail</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {result.findings.map((f, idx) => (
-                    <tr key={`${f.area}-${idx}`} className="border-t border-neutral-200">
-                      <td className="border-r border-neutral-200 px-3 py-2 font-medium text-black whitespace-nowrap">
-                        {f.area}
-                      </td>
-                      <td className="border-r border-neutral-200 px-3 py-2 font-mono text-xs text-black whitespace-nowrap">
-                        {f.metric}
-                      </td>
-                      <td className="px-3 py-2 text-neutral-900">{f.detail}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
           </section>
 
-          <section className="space-y-2">
-            <h2 className="text-sm font-semibold uppercase text-neutral-700">Recommendations</h2>
-            <ul className="list-disc border border-neutral-300 bg-white py-3 pl-8 pr-4 text-sm text-black space-y-1">
+          <section className="space-y-4">
+            <h2 className="text-[16px] leading-6 font-semibold text-black">Findings</h2>
+            <TableWrapper>
+              <thead>
+                <tr>
+                  <TableTh>Area</TableTh>
+                  <TableTh align="right">Metric</TableTh>
+                  <TableTh>Detail</TableTh>
+                </tr>
+              </thead>
+              <tbody>
+                {result.findings.map((f, idx) => (
+                  <tr key={`${f.area}-${idx}`} className="hover:bg-neutral-50">
+                    <TableTd nowrap>{f.area}</TableTd>
+                    <TableTd align="right" mono nowrap>
+                      {f.metric}
+                    </TableTd>
+                    <TableTd>{f.detail}</TableTd>
+                  </tr>
+                ))}
+              </tbody>
+            </TableWrapper>
+          </section>
+
+          <section className="space-y-4">
+            <h2 className="text-[16px] leading-6 font-semibold text-black">Recommendations</h2>
+            <ul className="list-disc space-y-2 rounded-[6px] border border-neutral-300 bg-white py-4 pl-8 pr-6 text-[14px] leading-5 text-black">
               {result.recommendations.map((rec, idx) => (
                 <li key={idx}>{rec}</li>
               ))}
             </ul>
           </section>
 
-          <section className="space-y-2">
-            <h2 className="text-sm font-semibold uppercase text-neutral-700">Trace</h2>
+          <section className="space-y-4">
+            <h2 className="text-[16px] leading-6 font-semibold text-black">Trace</h2>
             <TraceTable trace={result.trace} />
           </section>
         </div>

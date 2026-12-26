@@ -2,6 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getPrograms, getRequests, getSkills } from '../data/repo';
 import type { AlignmentRequest, RequestStatus } from '../types';
+import {
+  PageHeader,
+  StatBox,
+  TableTd,
+  TableTh,
+  TableWrapper,
+} from '../components/ui';
 
 const STATUS_ORDER: RequestStatus[] = [
   'Draft',
@@ -43,89 +50,82 @@ export default function Home() {
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-neutral-300 pb-4">
-        <h1 className="text-2xl font-semibold text-black">Dashboard</h1>
-        <Link
-          to="/requests"
-          className="border border-black bg-black px-4 py-2 text-sm text-white hover:bg-neutral-800"
-        >
-          New Request
-        </Link>
-      </div>
+      <PageHeader
+        title="Dashboard"
+        action={
+          <Link
+            to="/requests"
+            className="inline-flex items-center justify-center whitespace-nowrap rounded-[6px] border border-black bg-black px-4 py-2 text-[14px] leading-5 font-medium text-white transition-colors hover:bg-neutral-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+          >
+            New Request
+          </Link>
+        }
+      />
 
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="border border-neutral-300 bg-white p-5">
-          <div className="text-xs uppercase text-neutral-600">Programs</div>
-          <div className="mt-2 text-3xl font-semibold text-black">{programs.length}</div>
-        </div>
-        <div className="border border-neutral-300 bg-white p-5">
-          <div className="text-xs uppercase text-neutral-600">Skills</div>
-          <div className="mt-2 text-3xl font-semibold text-black">{skills.length}</div>
-        </div>
-        <div className="border border-neutral-300 bg-white p-5">
-          <div className="text-xs uppercase text-neutral-600">Requests</div>
-          <div className="mt-2 text-3xl font-semibold text-black">{requests.length}</div>
-        </div>
+        <StatBox label="Programs" value={programs.length} />
+        <StatBox label="Skills" value={skills.length} />
+        <StatBox label="Requests" value={requests.length} />
       </section>
 
-      <section className="space-y-3">
-        <h2 className="text-sm font-semibold uppercase text-neutral-700">Top 5 Skill Gaps</h2>
-        <div className="overflow-x-auto border border-neutral-300 bg-white">
-          <table className="w-full border-collapse text-left text-sm">
-            <thead className="border-b border-neutral-300 bg-neutral-100 text-xs uppercase text-neutral-700">
-              <tr>
-                <th className="border-r border-neutral-200 px-3 py-2">Skill</th>
-                <th className="border-r border-neutral-200 px-3 py-2">Demand</th>
-                <th className="border-r border-neutral-200 px-3 py-2">Coverage</th>
-                <th className="border-r border-neutral-200 px-3 py-2">Gap</th>
-                <th className="px-3 py-2">Priority</th>
+      <section className="space-y-4">
+        <h2 className="text-[16px] leading-6 font-semibold text-black">
+          Top 5 Skill Gaps
+        </h2>
+        <TableWrapper>
+          <thead>
+            <tr>
+              <TableTh>Skill</TableTh>
+              <TableTh align="right">Demand</TableTh>
+              <TableTh align="right">Coverage</TableTh>
+              <TableTh align="right">Gap</TableTh>
+              <TableTh align="right">Priority</TableTh>
+            </tr>
+          </thead>
+          <tbody>
+            {topGaps.map((s) => (
+              <tr key={s.id} className="hover:bg-neutral-50">
+                <TableTd nowrap>{s.name}</TableTd>
+                <TableTd align="right" mono>
+                  {s.demand}
+                </TableTd>
+                <TableTd align="right" mono>
+                  {s.coverage}
+                </TableTd>
+                <TableTd align="right" mono>
+                  {s.gap}
+                </TableTd>
+                <TableTd align="right" mono>
+                  {s.priorityScore}
+                </TableTd>
               </tr>
-            </thead>
-            <tbody>
-              {topGaps.map((s) => (
-                <tr key={s.id} className="border-t border-neutral-200">
-                  <td className="border-r border-neutral-200 px-3 py-2 font-medium text-black">
-                    {s.name}
-                  </td>
-                  <td className="border-r border-neutral-200 px-3 py-2 font-mono text-xs text-black">
-                    {s.demand}
-                  </td>
-                  <td className="border-r border-neutral-200 px-3 py-2 font-mono text-xs text-black">
-                    {s.coverage}
-                  </td>
-                  <td className="border-r border-neutral-200 px-3 py-2 font-mono text-xs text-black">
-                    {s.gap}
-                  </td>
-                  <td className="px-3 py-2 font-mono text-xs text-black">{s.priorityScore}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </tbody>
+        </TableWrapper>
       </section>
 
-      <section className="space-y-3">
-        <h2 className="text-sm font-semibold uppercase text-neutral-700">Request Counts</h2>
-        <div className="overflow-x-auto border border-neutral-300 bg-white">
-          <table className="w-full border-collapse text-left text-sm">
-            <thead className="border-b border-neutral-300 bg-neutral-100 text-xs uppercase text-neutral-700">
-              <tr>
-                <th className="border-r border-neutral-200 px-3 py-2">Status</th>
-                <th className="px-3 py-2">Count</th>
+      <section className="space-y-4">
+        <h2 className="text-[16px] leading-6 font-semibold text-black">
+          Request Counts
+        </h2>
+        <TableWrapper>
+          <thead>
+            <tr>
+              <TableTh>Status</TableTh>
+              <TableTh align="right">Count</TableTh>
+            </tr>
+          </thead>
+          <tbody>
+            {statusCounts.map((row) => (
+              <tr key={row.status} className="hover:bg-neutral-50">
+                <TableTd>{row.status}</TableTd>
+                <TableTd align="right" mono>
+                  {row.count}
+                </TableTd>
               </tr>
-            </thead>
-            <tbody>
-              {statusCounts.map((row) => (
-                <tr key={row.status} className="border-t border-neutral-200">
-                  <td className="border-r border-neutral-200 px-3 py-2 text-black">
-                    {row.status}
-                  </td>
-                  <td className="px-3 py-2 font-mono text-xs text-black">{row.count}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </tbody>
+        </TableWrapper>
       </section>
     </div>
   );

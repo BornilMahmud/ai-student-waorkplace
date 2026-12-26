@@ -2,6 +2,19 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { createRequest, getPrograms, getRequests, getSkills } from '../data/repo';
 import type { AlignmentRequest } from '../types';
+import {
+  Button,
+  EmptyState,
+  Field,
+  PageHeader,
+  StatusBadge,
+  TableTd,
+  TableTh,
+  TableWrapper,
+} from '../components/ui';
+
+const INPUT_CLASS =
+  'w-full rounded-[6px] border border-neutral-300 bg-white px-3 py-2 text-[14px] leading-5 text-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black';
 
 export default function Requests() {
   const programs = useMemo(() => getPrograms(), []);
@@ -53,44 +66,46 @@ export default function Requests() {
 
   return (
     <div className="space-y-8">
-      <h1 className="text-2xl font-semibold text-black">Requests</h1>
+      <PageHeader title="Requests" />
 
       <form
         onSubmit={handleSubmit}
-        className="space-y-4 border border-neutral-300 bg-neutral-100 p-5"
+        className="space-y-4 rounded-[6px] border border-neutral-300 bg-white p-6"
       >
-        <h2 className="text-sm font-semibold uppercase text-neutral-700">Create Request</h2>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <label className="flex flex-col gap-1 text-xs font-medium uppercase text-neutral-700 sm:col-span-2">
-            Title
-            <input
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              required
-              className="border border-neutral-400 bg-white px-3 py-2 text-sm font-normal normal-case text-black"
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-xs font-medium uppercase text-neutral-700">
-            Priority
-            <select
-              value={priority}
-              onChange={(e) => setPriority(e.target.value as 'High' | 'Medium' | 'Low')}
-              className="border border-neutral-400 bg-white px-3 py-2 text-sm font-normal normal-case text-black"
-            >
-              <option value="High">High</option>
-              <option value="Medium">Medium</option>
-              <option value="Low">Low</option>
-            </select>
-          </label>
-        </div>
+        <h2 className="text-[16px] leading-6 font-semibold text-black">
+          Create Request
+        </h2>
 
-        <label className="flex flex-col gap-1 text-xs font-medium uppercase text-neutral-700">
-          Program
+        <Field label="Title" htmlFor="req-title" error={error || undefined}>
+          <input
+            id="req-title"
+            type="text"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            required
+            className={INPUT_CLASS}
+          />
+        </Field>
+
+        <Field label="Priority" htmlFor="req-priority">
           <select
+            id="req-priority"
+            value={priority}
+            onChange={(e) => setPriority(e.target.value as 'High' | 'Medium' | 'Low')}
+            className={INPUT_CLASS}
+          >
+            <option value="High">High</option>
+            <option value="Medium">Medium</option>
+            <option value="Low">Low</option>
+          </select>
+        </Field>
+
+        <Field label="Program" htmlFor="req-program">
+          <select
+            id="req-program"
             value={programId}
             onChange={(e) => setProgramId(e.target.value)}
-            className="border border-neutral-400 bg-white px-3 py-2 text-sm font-normal normal-case text-black"
+            className={INPUT_CLASS}
           >
             {programs.map((p) => (
               <option key={p.id} value={p.id}>
@@ -98,20 +113,22 @@ export default function Requests() {
               </option>
             ))}
           </select>
-        </label>
+        </Field>
 
         <fieldset className="space-y-2">
-          <legend className="text-xs font-medium uppercase text-neutral-700">Skills</legend>
+          <legend className="text-[14px] leading-5 font-medium text-neutral-900">
+            Skills
+          </legend>
           <div className="flex flex-wrap gap-2">
             {skills.map((s) => {
               const checked = skillIds.includes(s.id);
               return (
                 <label
                   key={s.id}
-                  className={`flex cursor-pointer items-center gap-1.5 border px-2.5 py-1 text-xs ${
+                  className={`inline-flex cursor-pointer items-center rounded-[4px] border px-2.5 py-1 text-xs font-medium transition-colors focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-black ${
                     checked
                       ? 'border-black bg-black text-white'
-                      : 'border-neutral-400 bg-white text-black'
+                      : 'border-neutral-300 bg-white text-black hover:border-neutral-400 hover:bg-neutral-50'
                   }`}
                 >
                   <input
@@ -127,81 +144,67 @@ export default function Requests() {
           </div>
         </fieldset>
 
-        <label className="flex flex-col gap-1 text-xs font-medium uppercase text-neutral-700">
-          Description
+        <Field label="Description" htmlFor="req-description">
           <textarea
-            rows={2}
+            id="req-description"
+            rows={3}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            className="border border-neutral-400 bg-white px-3 py-2 text-sm font-normal normal-case text-black"
+            className={INPUT_CLASS}
           />
-        </label>
-
-        {error && (
-          <div className="border border-black bg-white px-3 py-2 text-sm text-black">{error}</div>
-        )}
+        </Field>
 
         <div>
-          <button
-            type="submit"
-            className="border border-black bg-black px-4 py-2 text-sm text-white hover:bg-neutral-800"
-          >
+          <Button type="submit" variant="primary">
             Create Request
-          </button>
+          </Button>
         </div>
       </form>
 
-      <div className="overflow-x-auto border border-neutral-300 bg-white">
-        <table className="w-full border-collapse text-left text-sm">
-          <thead className="border-b border-neutral-300 bg-neutral-100 text-xs uppercase text-neutral-700">
-            <tr>
-              <th className="border-r border-neutral-200 px-3 py-2">ID</th>
-              <th className="border-r border-neutral-200 px-3 py-2">Title</th>
-              <th className="border-r border-neutral-200 px-3 py-2">Program</th>
-              <th className="border-r border-neutral-200 px-3 py-2">Priority</th>
-              <th className="border-r border-neutral-200 px-3 py-2">Status</th>
-              <th className="px-3 py-2">Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {requests.length === 0 ? (
+      <section className="space-y-4">
+        <h2 className="text-[16px] leading-6 font-semibold text-black">
+          All Requests
+        </h2>
+        {requests.length === 0 ? (
+          <EmptyState message="No requests." />
+        ) : (
+          <TableWrapper>
+            <thead>
               <tr>
-                <td colSpan={6} className="px-3 py-6 text-center text-neutral-600">
-                  No requests.
-                </td>
+                <TableTh>ID</TableTh>
+                <TableTh>Title</TableTh>
+                <TableTh>Program</TableTh>
+                <TableTh>Priority</TableTh>
+                <TableTh>Status</TableTh>
+                <TableTh align="right">Action</TableTh>
               </tr>
-            ) : (
-              requests.map((r) => (
-                <tr key={r.id} className="border-t border-neutral-200">
-                  <td className="border-r border-neutral-200 px-3 py-2 font-mono text-xs text-neutral-700 whitespace-nowrap">
+            </thead>
+            <tbody>
+              {requests.map((r) => (
+                <tr key={r.id} className="hover:bg-neutral-50">
+                  <TableTd mono nowrap>
                     {r.id}
-                  </td>
-                  <td className="border-r border-neutral-200 px-3 py-2 font-medium text-black">
-                    {r.title}
-                  </td>
-                  <td className="border-r border-neutral-200 px-3 py-2 text-neutral-700 whitespace-nowrap">
-                    {programName(r.programId)}
-                  </td>
-                  <td className="border-r border-neutral-200 px-3 py-2 text-xs text-black whitespace-nowrap">
-                    {r.priority}
-                  </td>
-                  <td className="border-r border-neutral-200 px-3 py-2 text-xs text-black whitespace-nowrap">
-                    {r.status}
-                  </td>
-                  <td className="px-3 py-2 whitespace-nowrap">
+                  </TableTd>
+                  <TableTd>{r.title}</TableTd>
+                  <TableTd nowrap>{programName(r.programId)}</TableTd>
+                  <TableTd nowrap>{r.priority}</TableTd>
+                  <TableTd nowrap>
+                    <StatusBadge>{r.status}</StatusBadge>
+                  </TableTd>
+                  <TableTd align="right" nowrap>
                     <Link
                       to={`/requests/${r.id}`}
-                      className="border border-neutral-900 bg-white px-2.5 py-1 text-xs text-black hover:bg-neutral-100"
+                      className="inline-flex items-center justify-center rounded-[6px] border border-neutral-300 bg-white px-3 py-1 text-xs font-medium text-black hover:border-neutral-400 hover:bg-neutral-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
                     >
                       View
                     </Link>
-                  </td>
+                  </TableTd>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+              ))}
+            </tbody>
+          </TableWrapper>
+        )}
+      </section>
     </div>
   );
 }
