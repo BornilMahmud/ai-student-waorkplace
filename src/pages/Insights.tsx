@@ -8,6 +8,7 @@ import {
   Field,
   PageHeader,
   StatusBadge,
+  SurfaceCard,
   TableTd,
   TableTh,
   TableWrapper,
@@ -22,7 +23,7 @@ const AI_TABS = [
 ];
 
 const CONTROL_CLASS =
-  'w-full rounded-[4px] border border-slate-200 bg-white px-2.5 py-1.5 text-[13px] leading-5 text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800';
+  'w-full min-h-[44px] rounded-[14px] bg-surface-container px-4 py-2.5 text-[14px] leading-5 text-on-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
 
 export default function Insights() {
   const programs = useMemo(() => getPrograms(), []);
@@ -84,39 +85,40 @@ export default function Insights() {
 
       <SectionTabs tabs={AI_TABS} />
 
-      <form
-        onSubmit={handleSubmit}
-        className="space-y-4 rounded-[4px] border border-slate-200 bg-white p-4"
-      >
-        <Field label="Focus" htmlFor="insights-focus" error={error || undefined}>
-          <select
-            id="insights-focus"
-            value={focus}
-            onChange={(e) => setFocus(e.target.value)}
-            className={CONTROL_CLASS}
-          >
-            <option value="Overall Workforce Alignment">Overall Workforce Alignment</option>
-            <option value="High-Priority Skill Gaps">High-Priority Skill Gaps</option>
-            <option value="Graduate Placement Velocity">Graduate Placement Velocity</option>
-          </select>
-        </Field>
+      <form onSubmit={handleSubmit}>
+        <SurfaceCard className="space-y-4">
+          <Field label="Focus" htmlFor="insights-focus" error={error || undefined}>
+            <select
+              id="insights-focus"
+              value={focus}
+              onChange={(e) => setFocus(e.target.value)}
+              className={CONTROL_CLASS}
+            >
+              <option value="Overall Workforce Alignment">Overall Workforce Alignment</option>
+              <option value="High-Priority Skill Gaps">High-Priority Skill Gaps</option>
+              <option value="Graduate Placement Velocity">Graduate Placement Velocity</option>
+            </select>
+          </Field>
 
-        <div className="pt-1">
-          <Button type="submit" variant="primary" disabled={loading}>
-            {loading ? 'Running...' : 'Generate Insights'}
-          </Button>
-        </div>
+          <div className="pt-1">
+            <Button type="submit" variant="primary" disabled={loading}>
+              {loading ? 'Running...' : 'Generate Insights'}
+            </Button>
+          </div>
+        </SurfaceCard>
       </form>
 
       {result && (
         <div className="space-y-6">
-          <section className="space-y-2 rounded-[4px] border border-slate-200 bg-white p-4">
+          <SurfaceCard className="space-y-2.5">
             <StatusBadge>{result.mode}</StatusBadge>
-            <p className="text-[13px] leading-5 text-slate-900">{result.summary}</p>
-          </section>
+            <p className="text-[14px] leading-6 text-on-surface">{result.summary}</p>
+          </SurfaceCard>
 
           <section className="space-y-3">
-            <h2 className="text-[15px] leading-6 font-semibold text-slate-900">Findings</h2>
+            <h2 className="text-[18px] leading-6 font-semibold tracking-tight text-on-surface">
+              Findings
+            </h2>
             <TableWrapper>
               <thead>
                 <tr>
@@ -135,7 +137,12 @@ export default function Insights() {
                       ? `/requests?skill=${encodeURIComponent(topSkillId)}`
                       : '/requests';
                   return (
-                    <tr key={`${f.area}-${idx}`} className="hover:bg-slate-50">
+                    <tr
+                      key={`${f.area}-${idx}`}
+                      className={`transition-colors hover:bg-surface-container ${
+                        idx % 2 === 1 ? 'bg-surface/40' : ''
+                      }`}
+                    >
                       <TableTd nowrap>{f.area}</TableTd>
                       <TableTd align="right" mono nowrap>
                         {f.metric}
@@ -145,18 +152,20 @@ export default function Insights() {
                         {f.link ? (
                           <Link
                             to={f.link}
-                            className="text-xs font-medium text-blue-800 underline underline-offset-2 hover:text-blue-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800"
+                            className="text-[13px] font-medium text-primary hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                           >
                             {f.source ?? f.link}
                           </Link>
                         ) : (
-                          <span className="text-xs text-slate-600">{f.source ?? '—'}</span>
+                          <span className="text-[13px] text-on-surface-variant">
+                            {f.source ?? '—'}
+                          </span>
                         )}
                       </TableTd>
                       <TableTd align="right" nowrap>
                         <Link
                           to={createHref}
-                          className="inline-flex items-center rounded-[4px] border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-900 hover:border-slate-300 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800"
+                          className="ios-press inline-flex min-h-[44px] items-center justify-center rounded-[14px] bg-surface-container px-4 py-2 text-[13px] font-medium text-on-surface transition-colors hover:bg-surface-high focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                         >
                           Create request
                         </Link>
@@ -169,18 +178,22 @@ export default function Insights() {
           </section>
 
           <section className="space-y-3">
-            <h2 className="text-[15px] leading-6 font-semibold text-slate-900">
+            <h2 className="text-[18px] leading-6 font-semibold tracking-tight text-on-surface">
               Recommendations
             </h2>
-            <ul className="list-disc space-y-1.5 rounded-[4px] border border-slate-200 bg-white py-3 pl-7 pr-4 text-[13px] leading-5 text-slate-900">
-              {result.recommendations.map((rec, idx) => (
-                <li key={idx}>{rec}</li>
-              ))}
-            </ul>
+            <SurfaceCard>
+              <ul className="list-disc space-y-2 pl-5 text-[14px] leading-6 text-on-surface">
+                {result.recommendations.map((rec, idx) => (
+                  <li key={idx}>{rec}</li>
+                ))}
+              </ul>
+            </SurfaceCard>
           </section>
 
           <section className="space-y-3">
-            <h2 className="text-[15px] leading-6 font-semibold text-slate-900">Trace</h2>
+            <h2 className="text-[18px] leading-6 font-semibold tracking-tight text-on-surface">
+              Trace
+            </h2>
             <TraceTable trace={result.trace} />
           </section>
         </div>

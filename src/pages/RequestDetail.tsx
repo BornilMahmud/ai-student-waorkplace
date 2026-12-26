@@ -10,6 +10,7 @@ import {
   Field,
   PageHeader,
   StatusBadge,
+  SurfaceCard,
   TableTd,
   TableTh,
   TableWrapper,
@@ -53,7 +54,7 @@ const REJECTED_STEPS: Array<{ label: string; status: RequestStatus }> = [
 ];
 
 const INPUT_CLASS =
-  'w-full rounded-[4px] border border-slate-200 bg-white px-3 py-1.5 text-[13px] leading-5 text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800';
+  'w-full min-h-[44px] rounded-[14px] bg-surface-container px-4 py-2.5 text-[14px] leading-5 text-on-surface placeholder:text-on-surface-variant focus:outline-none focus-visible:bg-surface-high';
 
 export default function RequestDetail() {
   const { id } = useParams<{ id: string }>();
@@ -98,7 +99,7 @@ export default function RequestDetail() {
 
   if (!request) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-5">
         <Breadcrumb items={[{ label: 'Requests', to: '/requests' }, { label: 'Not found' }]} />
         <PageHeader title="Not found" />
         <EmptyState message="Request not found." />
@@ -254,7 +255,7 @@ export default function RequestDetail() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <Breadcrumb
         items={[{ label: 'Requests', to: '/requests' }, { label: request.id }]}
       />
@@ -265,7 +266,7 @@ export default function RequestDetail() {
         action={
           <Link
             to="/requests"
-            className="inline-flex items-center justify-center rounded-[4px] border border-slate-200 bg-white px-3.5 py-1.5 text-[13px] leading-5 font-medium text-slate-900 hover:border-slate-300 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800"
+            className="ios-press inline-flex min-h-[44px] items-center justify-center rounded-[14px] bg-surface-container px-4 py-2 text-[14px] leading-5 font-medium text-on-surface hover:bg-surface-high"
           >
             Back
           </Link>
@@ -274,31 +275,31 @@ export default function RequestDetail() {
 
       <div
         aria-label="Request progress"
-        className="flex flex-wrap items-center gap-2 rounded-[4px] border border-slate-200 bg-white p-3"
+        className="flex flex-wrap items-center gap-2 rounded-[20px] bg-surface-low p-3"
       >
         {steps.map((step, idx) => {
           const isCurrent = idx === currentIndex;
           const isDone = currentIndex > idx;
           const isRejectedCurrent = isRejected && isCurrent;
           const boxClass = isRejectedCurrent
-            ? 'border-red-700 bg-red-700 text-white'
+            ? 'bg-danger-container text-on-danger-container font-semibold'
             : isCurrent
-              ? 'border-blue-800 bg-blue-800 text-white'
+              ? 'bg-primary text-on-primary font-semibold'
               : isDone
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                : 'border-slate-200 bg-slate-50 text-slate-500';
+                ? 'bg-success-container text-on-success-container'
+                : 'bg-surface-container text-on-surface-variant';
           return (
-            <div key={step.status} className="flex min-w-[92px] flex-1 items-center gap-2">
+            <div key={step.status} className="flex min-w-[96px] flex-1 items-center gap-2">
               <div
-                className={`w-full rounded-[4px] border px-2.5 py-1 text-center text-xs font-medium whitespace-nowrap ${boxClass}`}
+                className={`flex min-h-[40px] w-full items-center justify-center rounded-[14px] px-3 py-2 text-center text-[13px] font-medium whitespace-nowrap ${boxClass}`}
               >
                 {step.label}
               </div>
               {idx < steps.length - 1 ? (
                 <div
                   aria-hidden="true"
-                  className={`hidden h-0.5 w-3 shrink-0 sm:block ${
-                    isDone ? 'bg-emerald-600' : 'bg-slate-200'
+                  className={`hidden h-0.5 w-3 shrink-0 rounded-[1px] sm:block ${
+                    isDone ? 'bg-success' : 'bg-surface-high'
                   }`}
                 />
               ) : null}
@@ -307,53 +308,53 @@ export default function RequestDetail() {
         })}
       </div>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <div className="space-y-5 lg:col-span-7">
-          <section className="space-y-2">
-            <h2 className="text-[15px] leading-6 font-semibold text-slate-900">Details</h2>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="space-y-6 lg:col-span-7">
+          <section className="space-y-3">
+            <h2 className="text-[18px] leading-6 font-semibold text-on-surface">Details</h2>
             <TableWrapper>
               <tbody>
-                <tr className="hover:bg-slate-50">
+                <tr className="transition-colors hover:bg-surface-container">
                   <TableTh>Title</TableTh>
                   <TableTd>{request.title}</TableTd>
                 </tr>
-                <tr className="hover:bg-slate-50">
+                <tr className="bg-surface/40 transition-colors hover:bg-surface-container">
                   <TableTh>Status</TableTh>
                   <TableTd>
                     <StatusBadge>{request.status}</StatusBadge>
                   </TableTd>
                 </tr>
-                <tr className="hover:bg-slate-50">
+                <tr className="transition-colors hover:bg-surface-container">
                   <TableTh>Program</TableTh>
                   <TableTd>
                     <Link
                       to={`/programs/${request.programId}`}
-                      className="text-blue-900 underline-offset-2 hover:underline"
+                      className="font-medium text-primary underline-offset-2 hover:underline"
                     >
                       {programName}
                     </Link>
                   </TableTd>
                 </tr>
-                <tr className="hover:bg-slate-50">
+                <tr className="bg-surface/40 transition-colors hover:bg-surface-container">
                   <TableTh>Priority</TableTh>
                   <TableTd>{request.priority}</TableTd>
                 </tr>
-                <tr className="hover:bg-slate-50">
+                <tr className="transition-colors hover:bg-surface-container">
                   <TableTh>Due date</TableTh>
                   <TableTd mono>{request.dueDate ?? '-'}</TableTd>
                 </tr>
-                <tr className="hover:bg-slate-50">
+                <tr className="bg-surface/40 transition-colors hover:bg-surface-container">
                   <TableTh>Skills</TableTh>
                   <TableTd>
                     {skillLinks.length === 0 ? (
                       'None'
                     ) : (
-                      <div className="flex flex-wrap gap-1.5">
+                      <div className="flex flex-wrap gap-2">
                         {skillLinks.map((s) => (
                           <Link
                             key={s.id}
                             to={`/skills/${s.id}`}
-                            className="rounded-[4px] border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs text-blue-900 hover:border-blue-300"
+                            className="ios-press inline-flex min-h-[36px] items-center rounded-[12px] bg-surface-container px-3 py-1 text-[13px] font-medium text-primary hover:bg-surface-high"
                           >
                             {s.name}
                           </Link>
@@ -362,7 +363,7 @@ export default function RequestDetail() {
                     )}
                   </TableTd>
                 </tr>
-                <tr className="hover:bg-slate-50">
+                <tr className="transition-colors hover:bg-surface-container">
                   <TableTh>Description</TableTh>
                   <TableTd>{request.description}</TableTd>
                 </tr>
@@ -371,12 +372,12 @@ export default function RequestDetail() {
           </section>
 
           {request.aiSuggestion ? (
-            <section className="space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-[15px] leading-6 font-semibold text-slate-900">
+            <section className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-[18px] leading-6 font-semibold text-on-surface">
                   AI suggestion
                 </h2>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-3">
                   <StatusBadge>{request.aiSuggestion.mode}</StatusBadge>
                   {canEditSuggestion && !editingSuggestion ? (
                     <Button variant="secondary" onClick={startEditSuggestion}>
@@ -387,7 +388,7 @@ export default function RequestDetail() {
               </div>
 
               {editingSuggestion ? (
-                <div className="space-y-3 rounded-[4px] border border-slate-200 bg-white p-4">
+                <SurfaceCard className="space-y-4">
                   <Field label="Summary" htmlFor="edit-ai-summary">
                     <textarea
                       id="edit-ai-summary"
@@ -406,7 +407,7 @@ export default function RequestDetail() {
                       className={INPUT_CLASS}
                     />
                   </Field>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-2.5">
                     <Button variant="primary" onClick={saveEditSuggestion}>
                       Save changes
                     </Button>
@@ -414,25 +415,25 @@ export default function RequestDetail() {
                       Cancel
                     </Button>
                   </div>
-                </div>
+                </SurfaceCard>
               ) : (
-                <div className="space-y-3 rounded-[4px] border border-slate-200 bg-white p-4">
-                  <p className="text-[13px] leading-5 text-slate-900">
+                <SurfaceCard className="space-y-3">
+                  <p className="text-[14px] leading-6 text-on-surface">
                     {request.aiSuggestion.summary}
                   </p>
-                  <ul className="list-disc space-y-1 pl-5 text-[13px] leading-5 text-slate-700">
+                  <ul className="list-disc space-y-1.5 pl-5 text-[14px] leading-6 text-on-surface-variant">
                     {request.aiSuggestion.recommendedChanges.map((item, idx) => (
                       <li key={idx}>{item}</li>
                     ))}
                   </ul>
-                </div>
+                </SurfaceCard>
               )}
 
               <TraceTable trace={request.aiSuggestion.trace} />
             </section>
           ) : (
-            <section className="space-y-2">
-              <h2 className="text-[15px] leading-6 font-semibold text-slate-900">
+            <section className="space-y-3">
+              <h2 className="text-[18px] leading-6 font-semibold text-on-surface">
                 AI suggestion
               </h2>
               <EmptyState message="No AI suggestion yet." />
@@ -440,25 +441,30 @@ export default function RequestDetail() {
           )}
 
           <section className="space-y-3">
-            <h2 className="text-[15px] leading-6 font-semibold text-slate-900">
+            <h2 className="text-[18px] leading-6 font-semibold text-on-surface">
               Comments ({comments.length})
             </h2>
 
             {comments.length === 0 ? (
               <EmptyState message="No comments yet." />
             ) : (
-              <div className="divide-y divide-slate-200 rounded-[4px] border border-slate-200 bg-white">
-                {comments.map((c) => (
-                  <div key={c.id} className="space-y-1 p-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <span className="font-medium text-slate-900">
+              <div className="space-y-2 rounded-[20px] bg-surface-low p-3">
+                {comments.map((c, idx) => (
+                  <div
+                    key={c.id}
+                    className={`space-y-1.5 rounded-[14px] p-4 ${
+                      idx % 2 === 0 ? 'bg-surface-container/60' : 'bg-surface/40'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
+                      <span className="font-semibold text-on-surface">
                         {c.author} ({c.role})
                       </span>
-                      <span className="font-mono text-slate-500">
+                      <span className="font-mono text-on-surface-variant">
                         {c.timestamp.replace('T', ' ').slice(0, 19)}
                       </span>
                     </div>
-                    <p className="text-[13px] leading-5 text-slate-700">{c.text}</p>
+                    <p className="text-[14px] leading-5 text-on-surface-variant">{c.text}</p>
                   </div>
                 ))}
               </div>
@@ -466,7 +472,7 @@ export default function RequestDetail() {
 
             <form
               onSubmit={handleAddComment}
-              className="space-y-2 rounded-[4px] border border-slate-200 bg-white p-3"
+              className="space-y-3 rounded-[20px] bg-surface-low p-5"
             >
               <Field label="Add comment" htmlFor="comment-text">
                 <textarea
@@ -484,10 +490,10 @@ export default function RequestDetail() {
           </section>
         </div>
 
-        <div className="space-y-5 lg:col-span-5">
-          <section className="space-y-3 rounded-[4px] border border-slate-200 bg-white p-4">
+        <div className="space-y-6 lg:col-span-5">
+          <SurfaceCard className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-[15px] leading-6 font-semibold text-slate-900">
+              <h2 className="text-[18px] leading-6 font-semibold text-on-surface">
                 Actions
               </h2>
               <StatusBadge>{role}</StatusBadge>
@@ -496,14 +502,14 @@ export default function RequestDetail() {
             {error && (
               <div
                 role="alert"
-                className="rounded-[4px] border border-red-200 bg-red-50 px-3 py-2 text-[13px] leading-5 text-red-800"
+                className="rounded-[14px] bg-danger-container px-4 py-3 text-[13px] leading-5 font-medium text-on-danger-container"
               >
                 {error}
               </div>
             )}
 
             {role === 'User' && (
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-2.5">
                 {(request.status === 'Draft' || request.status === 'AI Suggested') && (
                   <Button
                     variant={request.status === 'Draft' ? 'primary' : 'secondary'}
@@ -519,7 +525,7 @@ export default function RequestDetail() {
                   </Button>
                 )}
                 {request.status !== 'Draft' && request.status !== 'AI Suggested' && (
-                  <p className="text-[13px] leading-5 text-slate-600">
+                  <p className="text-[14px] leading-5 text-on-surface-variant">
                     No actions available.
                   </p>
                 )}
@@ -539,7 +545,7 @@ export default function RequestDetail() {
                         className={INPUT_CLASS}
                       />
                     </Field>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap gap-2.5">
                       <Button
                         variant="primary"
                         onClick={() => handleProvider('Provider Accepted')}
@@ -547,7 +553,7 @@ export default function RequestDetail() {
                         Accept
                       </Button>
                       <Button
-                        variant="secondary"
+                        variant="danger"
                         onClick={() => handleProvider('Provider Rejected')}
                       >
                         Reject
@@ -555,7 +561,7 @@ export default function RequestDetail() {
                     </div>
                   </>
                 ) : (
-                  <p className="text-[13px] leading-5 text-slate-600">
+                  <p className="text-[14px] leading-5 text-on-surface-variant">
                     No actions available.
                   </p>
                 )}
@@ -563,7 +569,7 @@ export default function RequestDetail() {
             )}
 
             {role === 'Admin' && (
-              <div className="space-y-3">
+              <div className="space-y-4">
                 {request.status === 'Provider Accepted' && (
                   <div>
                     <Button variant="primary" onClick={handleComplete}>
@@ -598,8 +604,8 @@ export default function RequestDetail() {
                   />
                 </Field>
                 {confirmingOverride ? (
-                  <div className="flex flex-wrap items-center gap-2 rounded-[4px] border border-slate-200 bg-slate-50 p-2.5">
-                    <span className="text-xs font-medium text-slate-700">
+                  <div className="flex flex-wrap items-center gap-2.5 rounded-[14px] bg-surface-container p-3.5">
+                    <span className="text-[13px] font-medium text-on-surface">
                       Set to {overrideStatus}?
                     </span>
                     <Button variant="primary" onClick={handleOverride}>
@@ -624,10 +630,10 @@ export default function RequestDetail() {
                 )}
               </div>
             )}
-          </section>
+          </SurfaceCard>
 
-          <section className="space-y-2">
-            <h2 className="text-[15px] leading-6 font-semibold text-slate-900">Timeline</h2>
+          <section className="space-y-3">
+            <h2 className="text-[18px] leading-6 font-semibold text-on-surface">Timeline</h2>
             <TableWrapper>
               <thead>
                 <tr>
@@ -638,8 +644,11 @@ export default function RequestDetail() {
                 </tr>
               </thead>
               <tbody>
-                {request.timeline.map((ev) => (
-                  <tr key={ev.id} className="hover:bg-slate-50">
+                {request.timeline.map((ev, idx) => (
+                  <tr
+                    key={ev.id}
+                    className={`${idx % 2 === 1 ? 'bg-surface/40 ' : ''}transition-colors hover:bg-surface-container`}
+                  >
                     <TableTd mono nowrap>
                       {ev.timestamp.replace('T', ' ').slice(0, 19)}
                     </TableTd>

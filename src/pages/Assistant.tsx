@@ -8,6 +8,7 @@ import {
   Field,
   PageHeader,
   StatusBadge,
+  SurfaceCard,
   TableTd,
   TableTh,
   TableWrapper,
@@ -34,7 +35,7 @@ const SUGGESTED_QUESTIONS = [
 ];
 
 const CONTROL_CLASS =
-  'w-full rounded-[4px] border border-slate-200 bg-white px-2.5 py-1.5 text-[13px] leading-5 text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800';
+  'w-full min-h-[44px] rounded-[14px] bg-surface-container px-4 py-2.5 text-[14px] leading-5 text-on-surface placeholder:text-on-surface-variant focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
 
 export default function Assistant() {
   const docs = useMemo(() => getKnowledgeDocs(), []);
@@ -125,47 +126,46 @@ export default function Assistant() {
 
       <SectionTabs tabs={AI_TABS} />
 
-      <form
-        onSubmit={handleSubmit}
-        className="space-y-3 rounded-[4px] border border-slate-200 bg-white p-4"
-      >
-        <Field label="Question" htmlFor="assistant-question" error={error || undefined}>
-          <textarea
-            id="assistant-question"
-            rows={2}
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-            required
-            className={CONTROL_CLASS}
-          />
-        </Field>
+      <form onSubmit={handleSubmit}>
+        <SurfaceCard className="space-y-4">
+          <Field label="Question" htmlFor="assistant-question" error={error || undefined}>
+            <textarea
+              id="assistant-question"
+              rows={2}
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              required
+              className={CONTROL_CLASS}
+            />
+          </Field>
 
-        <div className="flex flex-wrap gap-2">
-          {SUGGESTED_QUESTIONS.map((sample) => (
-            <button
-              key={sample}
-              type="button"
-              disabled={loading}
-              onClick={() => {
-                setQuestion(sample);
-                void askQuestion(sample);
-              }}
-              className="rounded-[4px] border border-slate-200 bg-slate-50 px-2.5 py-1 text-left text-xs text-slate-800 hover:border-slate-300 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800 disabled:opacity-50"
-            >
-              {sample}
-            </button>
-          ))}
-        </div>
+          <div className="flex flex-wrap gap-2">
+            {SUGGESTED_QUESTIONS.map((sample) => (
+              <button
+                key={sample}
+                type="button"
+                disabled={loading}
+                onClick={() => {
+                  setQuestion(sample);
+                  void askQuestion(sample);
+                }}
+                className="ios-press min-h-[44px] rounded-[14px] bg-surface-container px-4 py-2 text-left text-[13px] leading-5 text-on-surface transition-colors hover:bg-surface-high focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                {sample}
+              </button>
+            ))}
+          </div>
 
-        <div className="pt-1">
-          <Button type="submit" variant="primary" disabled={loading}>
-            {loading ? 'Running...' : 'Ask'}
-          </Button>
-        </div>
+          <div className="pt-1">
+            <Button type="submit" variant="primary" disabled={loading}>
+              {loading ? 'Running...' : 'Ask'}
+            </Button>
+          </div>
+        </SurfaceCard>
       </form>
 
       <section className="space-y-3">
-        <h2 className="text-[15px] leading-6 font-semibold text-slate-900">
+        <h2 className="text-[18px] leading-6 font-semibold tracking-tight text-on-surface">
           Chat history ({history.length})
         </h2>
         {orderedHistory.length === 0 ? (
@@ -173,50 +173,44 @@ export default function Assistant() {
         ) : (
           <div className="space-y-4">
             {orderedHistory.map((msg) => (
-              <article
-                key={msg.id}
-                className="space-y-3 rounded-[4px] border border-slate-200 bg-white p-4"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-200 pb-2">
-                  <div className="text-[13px] font-semibold text-slate-900">
+              <SurfaceCard key={msg.id} className="space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="text-[15px] leading-6 font-semibold text-on-surface">
                     {msg.question}
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs text-slate-500">
+                  <div className="flex items-center gap-3">
+                    <span className="font-mono text-[12px] text-on-surface-variant">
                       {msg.timestamp.replace('T', ' ').slice(0, 16)}
                     </span>
                     <StatusBadge>{msg.response.mode}</StatusBadge>
                   </div>
                 </div>
 
-                <p className="text-[13px] leading-5 text-slate-900">{msg.response.answer}</p>
+                <p className="text-[14px] leading-6 text-on-surface">{msg.response.answer}</p>
 
-                <div className="space-y-2 border-t border-slate-200 pt-3">
-                  <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                <div className="space-y-2 pt-1">
+                  <div className="text-[12px] font-semibold uppercase tracking-wide text-on-surface-variant">
                     Citations
                   </div>
-                  <ul className="space-y-1.5">
+                  <ul className="space-y-2">
                     {msg.response.citations.map((title) => {
                       const key = `${msg.id}::${title}`;
                       const isOpen = Boolean(openCitationKeys[key]);
                       const matched = docs.find((d) => d.title === title);
                       return (
-                        <li
-                          key={key}
-                          className="rounded-[4px] border border-slate-200 bg-slate-50"
-                        >
+                        <li key={key} className="overflow-hidden rounded-[14px] bg-surface-container">
                           <button
                             type="button"
                             onClick={() => toggleCitation(key)}
-                            className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left font-mono text-xs text-blue-900 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800"
+                            className="ios-press flex min-h-[44px] w-full items-center justify-between gap-3 px-4 py-2 text-left font-mono text-[13px] text-primary transition-colors hover:bg-surface-high focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                           >
                             <span>{title}</span>
-                            <span className="text-[11px] text-slate-600">
+                            <span className="text-[12px] font-sans font-medium text-on-surface-variant">
                               {isOpen ? 'Hide' : 'Open'}
                             </span>
                           </button>
                           {isOpen && matched ? (
-                            <div className="border-t border-slate-200 bg-white px-3 py-2 text-xs leading-5 text-slate-700">
+                            <div className="bg-surface/60 px-4 py-3 text-[13px] leading-5 text-on-surface-variant">
                               {matched.content}
                             </div>
                           ) : null}
@@ -229,14 +223,16 @@ export default function Assistant() {
                 <div className="pt-1">
                   <TraceTable trace={msg.response.trace} />
                 </div>
-              </article>
+              </SurfaceCard>
             ))}
           </div>
         )}
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-[15px] leading-6 font-semibold text-slate-900">Documents</h2>
+        <h2 className="text-[18px] leading-6 font-semibold tracking-tight text-on-surface">
+          Documents
+        </h2>
         <TableWrapper>
           <thead>
             <tr>
@@ -245,8 +241,13 @@ export default function Assistant() {
             </tr>
           </thead>
           <tbody>
-            {docs.map((doc) => (
-              <tr key={doc.id} className="align-top hover:bg-slate-50">
+            {docs.map((doc, idx) => (
+              <tr
+                key={doc.id}
+                className={`align-top transition-colors hover:bg-surface-container ${
+                  idx % 2 === 1 ? 'bg-surface/40' : ''
+                }`}
+              >
                 <TableTd nowrap>{doc.title}</TableTd>
                 <TableTd>{doc.content}</TableTd>
               </tr>

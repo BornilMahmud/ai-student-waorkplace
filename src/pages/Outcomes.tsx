@@ -7,6 +7,7 @@ import {
   Field,
   PageHeader,
   StatusBadge,
+  SurfaceCard,
   TableTd,
   TableTh,
   TableWrapper,
@@ -28,7 +29,7 @@ const ADMIN_TABS = [
 ];
 
 const CONTROL_CLASS =
-  'w-full rounded-[4px] border border-slate-200 bg-white px-2.5 py-1.5 text-[13px] leading-5 text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800';
+  'w-full min-h-[44px] rounded-[14px] bg-surface-container px-4 py-2 text-[14px] leading-5 text-on-surface placeholder:text-on-surface-variant focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
 
 const STATUS_CHOICES: GraduateOutcome['status'][] = ['Placed', 'In Process', 'Continuing'];
 
@@ -201,8 +202,8 @@ export default function Outcomes() {
 
       <SectionTabs tabs={ADMIN_TABS} />
 
-      <div className="flex flex-wrap items-end gap-3 rounded-[4px] border border-slate-200 bg-white p-3">
-        <div className="w-64">
+      <SurfaceCard className="flex flex-wrap items-end gap-4">
+        <div className="w-full sm:w-64">
           <Field label="Program" htmlFor="outcomes-program-filter">
             <select
               id="outcomes-program-filter"
@@ -224,20 +225,20 @@ export default function Outcomes() {
             Clear
           </Button>
         ) : null}
-      </div>
+      </SurfaceCard>
 
       {isAdmin && showForm ? (
         <form
           onSubmit={handleSubmit}
-          className="space-y-4 rounded-[4px] border border-slate-200 bg-white p-4"
+          className="space-y-5 rounded-[20px] bg-surface-low p-5"
         >
-          <div className="flex items-center justify-between border-b border-slate-200 pb-2">
-            <h2 className="text-[14px] font-semibold text-slate-900">
+          <div className="flex items-center justify-between">
+            <h2 className="text-[18px] font-semibold text-on-surface">
               {editingId ? `Edit Outcome (${editingId})` : 'Add Outcome'}
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Field label="Cohort" htmlFor="out-cohort">
               <input
                 id="out-cohort"
@@ -333,12 +334,15 @@ export default function Outcomes() {
           </div>
 
           {formError ? (
-            <p role="alert" className="text-xs font-medium text-red-700">
+            <p
+              role="alert"
+              className="rounded-[14px] bg-danger-container px-4 py-3 text-[13px] font-medium text-on-danger-container"
+            >
               {formError}
             </p>
           ) : null}
 
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2.5">
             <Button type="submit" variant="primary">
               {editingId ? 'Save Changes' : 'Save Outcome'}
             </Button>
@@ -366,8 +370,13 @@ export default function Outcomes() {
             </tr>
           </thead>
           <tbody>
-            {filtered.map((o) => (
-              <tr key={o.id} className="hover:bg-slate-50">
+            {filtered.map((o, idx) => (
+              <tr
+                key={o.id}
+                className={`${
+                  idx % 2 === 1 ? 'bg-surface/40' : ''
+                } transition-colors hover:bg-surface-container`}
+              >
                 <TableTd mono nowrap>
                   {o.cohort}
                 </TableTd>
@@ -388,7 +397,7 @@ export default function Outcomes() {
                     <Button
                       variant="secondary"
                       onClick={() => startEdit(o)}
-                      className="px-2.5 py-1 text-xs"
+                      className="text-[13px]"
                     >
                       Edit
                     </Button>

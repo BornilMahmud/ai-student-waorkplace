@@ -15,6 +15,7 @@ import {
   PageHeader,
   StatBox,
   StatusBadge,
+  SurfaceCard,
   TableTd,
   TableTh,
   TableWrapper,
@@ -22,9 +23,9 @@ import {
 } from '../components/ui';
 
 const GAP_BAR_COLOR = {
-  High: 'bg-red-600',
-  Medium: 'bg-amber-500',
-  Low: 'bg-emerald-600',
+  High: 'bg-danger',
+  Medium: 'bg-warn',
+  Low: 'bg-success',
 } as const;
 
 export default function Home() {
@@ -111,14 +112,14 @@ export default function Home() {
         action={
           <Link
             to="/requests"
-            className="inline-flex items-center justify-center whitespace-nowrap rounded-[4px] border border-blue-800 bg-blue-800 px-3.5 py-1.5 text-[13px] leading-5 font-medium text-white transition-colors hover:border-blue-900 hover:bg-blue-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800"
+            className="ios-press inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-[14px] bg-primary px-4 py-2 text-[14px] leading-5 font-medium text-on-primary transition-opacity hover:opacity-90"
           >
             New request
           </Link>
         }
       />
 
-      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatBox label="Average coverage" value={`${avgCoverage}%`} accent="blue" />
         <StatBox label="Open requests" value={openRequestsCount} accent="amber" />
         <StatBox label="Placement rate" value={`${placementRate}%`} accent="emerald" />
@@ -127,7 +128,7 @@ export default function Home() {
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-[15px] leading-6 font-semibold text-slate-900">
+          <h2 className="text-[18px] leading-6 font-semibold text-on-surface">
             Needs your action
           </h2>
           <StatusBadge>{role}</StatusBadge>
@@ -148,8 +149,11 @@ export default function Home() {
               </tr>
             </thead>
             <tbody>
-              {needsAction.map((r) => (
-                <tr key={r.id} className="hover:bg-slate-50">
+              {needsAction.map((r, idx) => (
+                <tr
+                  key={r.id}
+                  className={`${idx % 2 === 1 ? 'bg-surface/40' : ''} transition-colors hover:bg-surface-container`}
+                >
                   <TableTd mono nowrap>
                     {r.id}
                   </TableTd>
@@ -165,7 +169,7 @@ export default function Home() {
                   <TableTd align="right" nowrap>
                     <Link
                       to={`/requests/${r.id}`}
-                      className="inline-flex items-center justify-center rounded-[4px] border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-blue-900 hover:border-blue-300 hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800"
+                      className="ios-press inline-flex min-h-[44px] items-center justify-center rounded-[14px] bg-surface-container px-4 text-[13px] font-medium text-primary transition-colors hover:bg-surface-high"
                     >
                       Open
                     </Link>
@@ -178,19 +182,19 @@ export default function Home() {
       </section>
 
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div className="rounded-[4px] border border-slate-200 bg-white p-4">
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 className="text-[15px] leading-6 font-semibold text-slate-900">
+        <SurfaceCard className="space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-[18px] leading-6 font-semibold text-on-surface">
               Top 5 skill gaps
             </h2>
             <Link
               to="/skills"
-              className="text-xs font-medium text-blue-900 underline-offset-2 hover:underline"
+              className="ios-press inline-flex min-h-[44px] items-center rounded-[14px] px-3 text-[13px] font-medium text-primary transition-colors hover:bg-surface-container"
             >
               View all
             </Link>
           </div>
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             {topGaps.map((s) => {
               const level = getGapLevel(s.gap);
               const pct = Math.max(6, Math.round((s.priorityScore / maxPriority) * 100));
@@ -198,20 +202,20 @@ export default function Home() {
                 <Link
                   key={s.id}
                   to={`/skills?q=${encodeURIComponent(s.name)}`}
-                  className="block rounded-[4px] p-1.5 transition-colors hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800"
+                  className="ios-press block rounded-[14px] p-2.5 transition-colors hover:bg-surface-container"
                 >
-                  <div className="mb-1 flex items-center justify-between gap-2 text-[13px] leading-5">
-                    <span className="truncate font-medium text-slate-900">{s.name}</span>
-                    <div className="flex shrink-0 items-center gap-2">
+                  <div className="mb-1.5 flex items-center justify-between gap-2 text-[14px] leading-5">
+                    <span className="truncate font-medium text-on-surface">{s.name}</span>
+                    <div className="flex shrink-0 items-center gap-2.5">
                       <GapBadge gap={s.gap} />
-                      <span className="font-mono text-xs tabular-nums text-slate-700">
+                      <span className="font-mono text-[13px] tabular-nums text-on-surface-variant">
                         {s.priorityScore}
                       </span>
                     </div>
                   </div>
-                  <div className="h-2 w-full overflow-hidden rounded-[4px] bg-slate-100">
+                  <div className="h-2 w-full overflow-hidden rounded-[6px] bg-surface-container">
                     <div
-                      className={`h-full rounded-[4px] ${GAP_BAR_COLOR[level]}`}
+                      className={`h-full rounded-[6px] ${GAP_BAR_COLOR[level]}`}
                       style={{ width: `${pct}%` }}
                     />
                   </div>
@@ -219,41 +223,46 @@ export default function Home() {
               );
             })}
           </div>
-        </div>
+        </SurfaceCard>
 
-        <div className="space-y-2.5 rounded-[4px] border border-slate-200 bg-white p-4">
+        <SurfaceCard className="space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[15px] leading-6 font-semibold text-slate-900">
+            <h2 className="text-[18px] leading-6 font-semibold text-on-surface">
               Recent activity
             </h2>
             <Link
               to="/audit"
-              className="text-xs font-medium text-blue-900 underline-offset-2 hover:underline"
+              className="ios-press inline-flex min-h-[44px] items-center rounded-[14px] px-3 text-[13px] font-medium text-primary transition-colors hover:bg-surface-container"
             >
               Audit log
             </Link>
           </div>
-          <TableWrapper>
-            <thead>
-              <tr>
-                <TableTh>Actor</TableTh>
-                <TableTh>Action</TableTh>
-                <TableTh>Entity</TableTh>
-              </tr>
-            </thead>
-            <tbody>
-              {recentAudit.map((entry) => (
-                <tr key={entry.id} className="hover:bg-slate-50">
-                  <TableTd nowrap>{entry.actor}</TableTd>
-                  <TableTd mono nowrap>
-                    {entry.action}
-                  </TableTd>
-                  <TableTd>{entry.summary}</TableTd>
+          <div className="overflow-x-auto rounded-[16px] bg-surface">
+            <table className="w-full border-collapse text-left text-[14px] leading-5">
+              <thead>
+                <tr>
+                  <TableTh>Actor</TableTh>
+                  <TableTh>Action</TableTh>
+                  <TableTh>Entity</TableTh>
                 </tr>
-              ))}
-            </tbody>
-          </TableWrapper>
-        </div>
+              </thead>
+              <tbody>
+                {recentAudit.map((entry, idx) => (
+                  <tr
+                    key={entry.id}
+                    className={`${idx % 2 === 1 ? 'bg-surface-low/60' : ''} transition-colors hover:bg-surface-container`}
+                  >
+                    <TableTd nowrap>{entry.actor}</TableTd>
+                    <TableTd mono nowrap>
+                      {entry.action}
+                    </TableTd>
+                    <TableTd>{entry.summary}</TableTd>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </SurfaceCard>
       </section>
     </div>
   );

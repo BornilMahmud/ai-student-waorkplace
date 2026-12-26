@@ -6,6 +6,7 @@ import {
   Field,
   PageHeader,
   StatusBadge,
+  SurfaceCard,
   TableTd,
   TableTh,
   TableWrapper,
@@ -20,7 +21,7 @@ const ADMIN_TABS = [
 ];
 
 const CONTROL_CLASS =
-  'w-full rounded-[4px] border border-slate-200 bg-white px-2.5 py-1.5 text-[13px] leading-5 text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800';
+  'w-full min-h-[44px] rounded-[14px] bg-surface-container px-4 py-2 text-[14px] leading-5 text-on-surface placeholder:text-on-surface-variant focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
 
 export default function Audit() {
   const [entries, setEntries] = useState<AuditEntry[]>(() => getAuditLog());
@@ -66,7 +67,7 @@ export default function Audit() {
 
       <SectionTabs tabs={ADMIN_TABS} />
 
-      <div className="grid grid-cols-1 gap-3 rounded-[4px] border border-slate-200 bg-white p-3 sm:grid-cols-2 lg:grid-cols-5 lg:items-end">
+      <SurfaceCard className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5 lg:items-end">
         <Field label="Role" htmlFor="audit-role">
           <select
             id="audit-role"
@@ -131,7 +132,7 @@ export default function Audit() {
             Clear
           </Button>
         </div>
-      </div>
+      </SurfaceCard>
 
       {filtered.length === 0 ? (
         <EmptyState message="No entries." />
@@ -149,8 +150,13 @@ export default function Audit() {
             </tr>
           </thead>
           <tbody>
-            {filtered.map((e) => (
-              <tr key={e.id} className="hover:bg-slate-50">
+            {filtered.map((e, idx) => (
+              <tr
+                key={e.id}
+                className={`${
+                  idx % 2 === 1 ? 'bg-surface/40' : ''
+                } transition-colors hover:bg-surface-container`}
+              >
                 <TableTd mono nowrap>
                   {e.timestamp.replace('T', ' ').slice(0, 19)}
                 </TableTd>

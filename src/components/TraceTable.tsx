@@ -14,7 +14,12 @@ export default function TraceTable({ trace }: { trace: TraceStep[] }) {
       </thead>
       <tbody>
         {trace.map((row, idx) => (
-          <tr key={`${row.step}-${idx}`} className="hover:bg-neutral-50">
+          <tr
+            key={`${row.step}-${idx}`}
+            className={`transition-colors hover:bg-surface-container ${
+              idx % 2 === 1 ? 'bg-surface/40' : ''
+            }`}
+          >
             <TableTd nowrap>{row.step}</TableTd>
             <TableTd nowrap>{row.source}</TableTd>
             <TableTd>{row.result}</TableTd>

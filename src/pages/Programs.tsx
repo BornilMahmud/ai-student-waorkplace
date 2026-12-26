@@ -16,13 +16,13 @@ export default function Programs() {
   const skillName = (id: string) => skills.find((s) => s.id === id)?.name ?? id;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <PageHeader
         title="Programs"
         action={
           <Link
             to="/programs/compare"
-            className="inline-flex items-center justify-center rounded-[4px] border border-slate-200 bg-white px-3.5 py-1.5 text-[13px] leading-5 font-medium text-slate-900 hover:border-slate-300 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800"
+            className="ios-press inline-flex min-h-[44px] items-center justify-center rounded-[14px] bg-surface-container px-4 py-2 text-[14px] leading-5 font-medium text-on-surface transition-colors hover:bg-surface-high"
           >
             Compare programs
           </Link>
@@ -45,15 +45,18 @@ export default function Programs() {
           </tr>
         </thead>
         <tbody>
-          {programs.map((p) => (
-            <tr key={p.id} className="hover:bg-slate-50">
+          {programs.map((p, idx) => (
+            <tr
+              key={p.id}
+              className={`${idx % 2 === 1 ? 'bg-surface/40' : ''} transition-colors hover:bg-surface-container`}
+            >
               <TableTd mono nowrap>
                 {p.code}
               </TableTd>
               <TableTd nowrap>
                 <Link
                   to={`/programs/${p.id}`}
-                  className="font-medium text-blue-900 underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800"
+                  className="font-medium text-primary underline-offset-2 hover:underline"
                 >
                   {p.name}
                 </Link>
@@ -72,7 +75,7 @@ export default function Programs() {
               <TableTd align="right" nowrap>
                 <Link
                   to={`/programs/${p.id}`}
-                  className="inline-flex items-center justify-center rounded-[4px] border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-900 hover:border-slate-300 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800"
+                  className="ios-press inline-flex min-h-[44px] items-center justify-center rounded-[14px] bg-surface-container px-4 text-[13px] font-medium text-on-surface transition-colors hover:bg-surface-high"
                 >
                   View
                 </Link>

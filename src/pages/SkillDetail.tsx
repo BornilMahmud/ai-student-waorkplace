@@ -9,6 +9,7 @@ import {
   PageHeader,
   StatBox,
   StatusBadge,
+  SurfaceCard,
   TableTd,
   TableTh,
   TableWrapper,
@@ -39,7 +40,7 @@ export default function SkillDetail() {
 
   if (!skill) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-5">
         <Breadcrumb items={[{ label: 'Skills', to: '/skills' }, { label: 'Not found' }]} />
         <PageHeader title="Skill not found" />
         <EmptyState message="Skill not found." />
@@ -61,7 +62,7 @@ export default function SkillDetail() {
   const programById = new Map(programs.map((p) => [p.id, p.name]));
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <Breadcrumb
         items={[{ label: 'Skills', to: '/skills' }, { label: skill.name }]}
       />
@@ -72,25 +73,29 @@ export default function SkillDetail() {
         action={
           <Link
             to={`/requests?skill=${encodeURIComponent(skill.id)}`}
-            className="inline-flex items-center justify-center rounded-[4px] border border-blue-800 bg-blue-800 px-3.5 py-1.5 text-[13px] leading-5 font-medium text-white hover:border-blue-900 hover:bg-blue-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800"
+            className="ios-press inline-flex min-h-[44px] items-center justify-center rounded-[14px] bg-primary px-4 py-2 text-[14px] leading-5 font-medium text-on-primary transition-opacity hover:opacity-90"
           >
             Create request
           </Link>
         }
       />
 
-      <section className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <section className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         <StatBox label="Demand" value={skill.demand} accent="slate" />
         <StatBox label="Coverage" value={simCoverage} accent="blue" />
-        <StatBox label="Projected gap" value={projectedGap} accent={projectedGap >= 30 ? 'red' : projectedGap >= 15 ? 'amber' : 'emerald'} />
+        <StatBox
+          label="Projected gap"
+          value={projectedGap}
+          accent={projectedGap >= 30 ? 'red' : projectedGap >= 15 ? 'amber' : 'emerald'}
+        />
         <StatBox label="YoY growth" value={`${skill.yoyGrowth}%`} accent="slate" />
         <StatBox label="Priority score" value={projectedPriority} accent="blue" />
       </section>
 
-      <section className="flex flex-wrap items-center gap-4 rounded-[4px] border border-slate-200 bg-white p-4">
+      <SurfaceCard className="flex flex-wrap items-center gap-4">
         <label
           htmlFor="skill-whatif"
-          className="text-[13px] leading-5 font-medium text-slate-900"
+          className="text-[14px] leading-5 font-medium text-on-surface"
         >
           What-if coverage
         </label>
@@ -101,21 +106,21 @@ export default function SkillDetail() {
           max={100}
           value={simCoverage}
           onChange={(e) => setSimCoverage(Number(e.target.value))}
-          className="w-56 accent-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800"
+          className="w-56 accent-primary"
         />
-        <span className="font-mono text-xs tabular-nums text-slate-900">
+        <span className="font-mono text-[13px] tabular-nums text-on-surface">
           {simCoverage}% (base {skill.coverage}%)
         </span>
-        <span className="font-mono text-xs tabular-nums text-slate-600">
+        <span className="font-mono text-[13px] tabular-nums text-on-surface-variant">
           Gap change: {gapDelta > 0 ? `-${gapDelta}` : gapDelta < 0 ? `+${Math.abs(gapDelta)}` : '0'}
         </span>
-        <span className="font-mono text-xs tabular-nums text-slate-600">
+        <span className="font-mono text-[13px] tabular-nums text-on-surface-variant">
           Employers: {skill.employerCount}
         </span>
-      </section>
+      </SurfaceCard>
 
-      <section className="space-y-2">
-        <h2 className="text-[15px] leading-6 font-semibold text-slate-900">
+      <section className="space-y-3">
+        <h2 className="text-[18px] leading-6 font-semibold text-on-surface">
           Programs covering / missing
         </h2>
         <TableWrapper>
@@ -129,15 +134,18 @@ export default function SkillDetail() {
             </tr>
           </thead>
           <tbody>
-            {programRows.map((p) => (
-              <tr key={p.id} className="hover:bg-slate-50">
+            {programRows.map((p, idx) => (
+              <tr
+                key={p.id}
+                className={`${idx % 2 === 1 ? 'bg-surface/40' : ''} transition-colors hover:bg-surface-container`}
+              >
                 <TableTd mono nowrap>
                   {p.code}
                 </TableTd>
                 <TableTd nowrap>
                   <Link
                     to={`/programs/${p.id}`}
-                    className="font-medium text-blue-900 underline-offset-2 hover:underline"
+                    className="font-medium text-primary underline-offset-2 hover:underline"
                   >
                     {p.name}
                   </Link>
@@ -145,10 +153,8 @@ export default function SkillDetail() {
                 <TableTd nowrap>{p.department}</TableTd>
                 <TableTd nowrap>
                   <span
-                    className={`inline-flex items-center rounded-[4px] border px-2 py-0.5 text-xs font-medium ${
-                      p.covered
-                        ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                        : 'border-red-200 bg-red-50 text-red-800'
+                    className={`inline-flex items-center text-[13px] font-semibold ${
+                      p.covered ? 'text-success' : 'text-danger'
                     }`}
                   >
                     {p.covered ? 'Covered' : 'Missing'}
@@ -163,8 +169,8 @@ export default function SkillDetail() {
         </TableWrapper>
       </section>
 
-      <section className="space-y-2">
-        <h2 className="text-[15px] leading-6 font-semibold text-slate-900">
+      <section className="space-y-3">
+        <h2 className="text-[18px] leading-6 font-semibold text-on-surface">
           Related requests ({relatedRequests.length})
         </h2>
         {relatedRequests.length === 0 ? (
@@ -183,8 +189,11 @@ export default function SkillDetail() {
               </tr>
             </thead>
             <tbody>
-              {relatedRequests.map((r) => (
-                <tr key={r.id} className="hover:bg-slate-50">
+              {relatedRequests.map((r, idx) => (
+                <tr
+                  key={r.id}
+                  className={`${idx % 2 === 1 ? 'bg-surface/40' : ''} transition-colors hover:bg-surface-container`}
+                >
                   <TableTd mono nowrap>
                     {r.id}
                   </TableTd>
@@ -200,7 +209,7 @@ export default function SkillDetail() {
                   <TableTd align="right" nowrap>
                     <Link
                       to={`/requests/${r.id}`}
-                      className="inline-flex items-center justify-center rounded-[4px] border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-900 hover:border-slate-300 hover:bg-slate-50"
+                      className="ios-press inline-flex min-h-[44px] items-center justify-center rounded-[14px] bg-surface-container px-4 text-[13px] font-medium text-on-surface transition-colors hover:bg-surface-high"
                     >
                       View
                     </Link>

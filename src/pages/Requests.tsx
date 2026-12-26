@@ -26,7 +26,7 @@ const STATUS_OPTIONS: Array<'All' | RequestStatus> = [
 ];
 
 const INPUT_CLASS =
-  'w-full rounded-[4px] border border-slate-200 bg-white px-3 py-1.5 text-[13px] leading-5 text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800';
+  'w-full min-h-[44px] rounded-[14px] bg-surface-container px-4 py-2.5 text-[14px] leading-5 text-on-surface placeholder:text-on-surface-variant focus:outline-none focus-visible:bg-surface-high';
 
 export default function Requests() {
   const programs = useMemo(() => getPrograms(), []);
@@ -178,13 +178,13 @@ export default function Requests() {
 
       <form
         onSubmit={handleSubmit}
-        className="space-y-4 rounded-[4px] border border-slate-200 bg-white p-4"
+        className="space-y-5 rounded-[20px] bg-surface-low p-5"
       >
-        <h2 className="text-[15px] leading-6 font-semibold text-slate-900">
+        <h2 className="text-[18px] leading-6 font-semibold text-on-surface">
           Create request
         </h2>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="sm:col-span-2">
             <Field label="Title" htmlFor="req-title" error={error || undefined}>
               <input
@@ -237,20 +237,20 @@ export default function Requests() {
           </select>
         </Field>
 
-        <fieldset className="space-y-1.5">
-          <legend className="text-[13px] leading-5 font-medium text-slate-900">
+        <fieldset className="space-y-2">
+          <legend className="text-[13px] leading-5 font-medium text-on-surface-variant">
             Skills
           </legend>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-2">
             {skills.map((s) => {
               const checked = skillIds.includes(s.id);
               return (
                 <label
                   key={s.id}
-                  className={`inline-flex cursor-pointer items-center rounded-[4px] border px-2.5 py-1 text-xs font-medium transition-colors focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-blue-800 ${
+                  className={`ios-press inline-flex min-h-[44px] cursor-pointer items-center rounded-[14px] px-4 text-[13px] font-medium transition-colors ${
                     checked
-                      ? 'border-blue-800 bg-blue-800 text-white'
-                      : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                      ? 'bg-primary text-on-primary'
+                      : 'bg-surface-container text-on-surface hover:bg-surface-high'
                   }`}
                 >
                   <input
@@ -283,25 +283,25 @@ export default function Requests() {
         </div>
       </form>
 
-      <section className="space-y-3">
-        <h2 className="text-[15px] leading-6 font-semibold text-slate-900">
+      <section className="space-y-4">
+        <h2 className="text-[18px] leading-6 font-semibold text-on-surface">
           All requests ({filteredRequests.length})
         </h2>
 
-        <div className="flex flex-wrap items-center gap-3 rounded-[4px] border border-slate-200 bg-white p-3">
+        <div className="flex flex-wrap items-center gap-3 rounded-[20px] bg-surface-low p-4">
           <input
             type="search"
             aria-label="Search requests"
             placeholder="Search requests"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="min-w-[200px] flex-1 rounded-[4px] border border-slate-200 bg-white px-3 py-1.5 text-[13px] leading-5 text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800"
+            className="min-h-[44px] min-w-[200px] flex-1 rounded-[14px] bg-surface-container px-4 py-2.5 text-[14px] leading-5 text-on-surface placeholder:text-on-surface-variant focus:outline-none focus-visible:bg-surface-high"
           />
 
           <div className="flex items-center gap-2">
             <label
               htmlFor="status-filter"
-              className="text-[13px] leading-5 font-medium text-slate-700"
+              className="text-[13px] leading-5 font-medium text-on-surface-variant"
             >
               Status
             </label>
@@ -309,7 +309,7 @@ export default function Requests() {
               id="status-filter"
               value={statusFilter}
               onChange={(e) => updateStatusFilter(e.target.value as 'All' | RequestStatus)}
-              className="rounded-[4px] border border-slate-200 bg-white px-3 py-1.5 text-[13px] leading-5 text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800"
+              className="min-h-[44px] rounded-[14px] bg-surface-container px-4 py-2.5 text-[14px] leading-5 text-on-surface focus:outline-none focus-visible:bg-surface-high"
             >
               {STATUS_OPTIONS.map((status) => (
                 <option key={status} value={status}>
@@ -322,7 +322,7 @@ export default function Requests() {
           <div className="flex items-center gap-2">
             <label
               htmlFor="program-filter"
-              className="text-[13px] leading-5 font-medium text-slate-700"
+              className="text-[13px] leading-5 font-medium text-on-surface-variant"
             >
               Program
             </label>
@@ -330,7 +330,7 @@ export default function Requests() {
               id="program-filter"
               value={programFilter}
               onChange={(e) => setProgramFilter(e.target.value)}
-              className="rounded-[4px] border border-slate-200 bg-white px-3 py-1.5 text-[13px] leading-5 text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800"
+              className="min-h-[44px] rounded-[14px] bg-surface-container px-4 py-2.5 text-[14px] leading-5 text-on-surface focus:outline-none focus-visible:bg-surface-high"
             >
               <option value="All">All</option>
               {programs.map((p) => (
@@ -358,15 +358,18 @@ export default function Requests() {
               </tr>
             </thead>
             <tbody>
-              {filteredRequests.map((r) => (
-                <tr key={r.id} className="hover:bg-slate-50">
+              {filteredRequests.map((r, idx) => (
+                <tr
+                  key={r.id}
+                  className={`${idx % 2 === 1 ? 'bg-surface/40 ' : ''}transition-colors hover:bg-surface-container`}
+                >
                   <TableTd mono nowrap>
                     {r.id}
                   </TableTd>
                   <TableTd>
                     <Link
                       to={`/requests/${r.id}`}
-                      className="font-medium text-blue-900 underline-offset-2 hover:underline"
+                      className="font-medium text-primary underline-offset-2 hover:underline"
                     >
                       {r.title}
                     </Link>
@@ -382,7 +385,7 @@ export default function Requests() {
                   <TableTd align="right" nowrap>
                     <Link
                       to={`/requests/${r.id}`}
-                      className="inline-flex items-center justify-center rounded-[4px] border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-900 hover:border-slate-300 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800"
+                      className="ios-press inline-flex min-h-[44px] items-center justify-center rounded-[14px] bg-surface-container px-4 text-[13px] font-medium text-on-surface hover:bg-surface-high"
                     >
                       View
                     </Link>

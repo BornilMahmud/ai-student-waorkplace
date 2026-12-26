@@ -39,7 +39,7 @@ export default function ProgramDetail() {
 
   if (!program) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-5">
         <Breadcrumb items={[{ label: 'Programs', to: '/programs' }, { label: 'Not found' }]} />
         <PageHeader title="Program not found" />
         <EmptyState message="Program not found." />
@@ -56,7 +56,7 @@ export default function ProgramDetail() {
   const programOutcomes = outcomes.filter((o) => o.programId === program.id);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <Breadcrumb
         items={[{ label: 'Programs', to: '/programs' }, { label: program.code }]}
       />
@@ -67,41 +67,41 @@ export default function ProgramDetail() {
         action={
           <Link
             to="/programs/compare"
-            className="inline-flex items-center justify-center rounded-[4px] border border-slate-200 bg-white px-3.5 py-1.5 text-[13px] leading-5 font-medium text-slate-900 hover:border-slate-300 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800"
+            className="ios-press inline-flex min-h-[44px] items-center justify-center rounded-[14px] bg-surface-container px-4 py-2 text-[14px] leading-5 font-medium text-on-surface hover:bg-surface-high"
           >
             Compare programs
           </Link>
         }
       />
 
-      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatBox label="Credits" value={program.credits} accent="slate" />
         <StatBox label="Enrolled" value={program.enrolled} accent="blue" />
         <StatBox label="Placement rate" value={`${program.avgPlacementRate}%`} accent="emerald" />
         <StatBox label="Skills covered" value={`${coveredSkills.length}/${skills.length}`} accent="slate" />
       </section>
 
-      <section className="space-y-2">
-        <h2 className="text-[15px] leading-6 font-semibold text-slate-900">Summary</h2>
+      <section className="space-y-3">
+        <h2 className="text-[18px] leading-6 font-semibold text-on-surface">Summary</h2>
         <TableWrapper>
           <tbody>
-            <tr>
+            <tr className="transition-colors hover:bg-surface-container">
               <TableTh>Code</TableTh>
               <TableTd mono>{program.code}</TableTd>
             </tr>
-            <tr>
+            <tr className="bg-surface/40 transition-colors hover:bg-surface-container">
               <TableTh>Department</TableTh>
               <TableTd>{program.department}</TableTd>
             </tr>
-            <tr>
+            <tr className="transition-colors hover:bg-surface-container">
               <TableTh>Credits</TableTh>
               <TableTd mono>{program.credits}</TableTd>
             </tr>
-            <tr>
+            <tr className="bg-surface/40 transition-colors hover:bg-surface-container">
               <TableTh>Enrolled</TableTh>
               <TableTd mono>{program.enrolled}</TableTd>
             </tr>
-            <tr>
+            <tr className="transition-colors hover:bg-surface-container">
               <TableTh>Placement rate</TableTh>
               <TableTd mono>{program.avgPlacementRate}%</TableTd>
             </tr>
@@ -109,9 +109,9 @@ export default function ProgramDetail() {
         </TableWrapper>
       </section>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <section className="space-y-2">
-          <h2 className="text-[15px] leading-6 font-semibold text-slate-900">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <section className="space-y-3">
+          <h2 className="text-[18px] leading-6 font-semibold text-on-surface">
             Skills covered ({coveredSkills.length})
           </h2>
           {coveredSkills.length === 0 ? (
@@ -127,12 +127,15 @@ export default function ProgramDetail() {
                 </tr>
               </thead>
               <tbody>
-                {coveredSkills.map((s) => (
-                  <tr key={s.id} className="hover:bg-slate-50">
+                {coveredSkills.map((s, idx) => (
+                  <tr
+                    key={s.id}
+                    className={`${idx % 2 === 1 ? 'bg-surface/40 ' : ''}transition-colors hover:bg-surface-container`}
+                  >
                     <TableTd nowrap>
                       <Link
                         to={`/skills/${s.id}`}
-                        className="font-medium text-blue-900 underline-offset-2 hover:underline"
+                        className="font-medium text-primary underline-offset-2 hover:underline"
                       >
                         {s.name}
                       </Link>
@@ -153,8 +156,8 @@ export default function ProgramDetail() {
           )}
         </section>
 
-        <section className="space-y-2">
-          <h2 className="text-[15px] leading-6 font-semibold text-slate-900">
+        <section className="space-y-3">
+          <h2 className="text-[18px] leading-6 font-semibold text-on-surface">
             Missing skills ({missingSkills.length})
           </h2>
           {missingSkills.length === 0 ? (
@@ -170,12 +173,15 @@ export default function ProgramDetail() {
                 </tr>
               </thead>
               <tbody>
-                {missingSkills.map((s) => (
-                  <tr key={s.id} className="hover:bg-slate-50">
+                {missingSkills.map((s, idx) => (
+                  <tr
+                    key={s.id}
+                    className={`${idx % 2 === 1 ? 'bg-surface/40 ' : ''}transition-colors hover:bg-surface-container`}
+                  >
                     <TableTd nowrap>
                       <Link
                         to={`/skills/${s.id}`}
-                        className="font-medium text-blue-900 underline-offset-2 hover:underline"
+                        className="font-medium text-primary underline-offset-2 hover:underline"
                       >
                         {s.name}
                       </Link>
@@ -189,7 +195,7 @@ export default function ProgramDetail() {
                     <TableTd align="right" nowrap>
                       <Link
                         to={`/requests?skill=${encodeURIComponent(s.id)}`}
-                        className="inline-flex items-center justify-center rounded-[4px] border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-blue-900 hover:border-blue-300 hover:bg-blue-50"
+                        className="ios-press inline-flex min-h-[44px] items-center justify-center rounded-[14px] bg-surface-container px-4 text-[13px] font-medium text-primary hover:bg-surface-high"
                       >
                         Create request
                       </Link>
@@ -202,8 +208,8 @@ export default function ProgramDetail() {
         </section>
       </div>
 
-      <section className="space-y-2">
-        <h2 className="text-[15px] leading-6 font-semibold text-slate-900">
+      <section className="space-y-3">
+        <h2 className="text-[18px] leading-6 font-semibold text-on-surface">
           Related requests ({relatedRequests.length})
         </h2>
         {relatedRequests.length === 0 ? (
@@ -221,8 +227,11 @@ export default function ProgramDetail() {
               </tr>
             </thead>
             <tbody>
-              {relatedRequests.map((r) => (
-                <tr key={r.id} className="hover:bg-slate-50">
+              {relatedRequests.map((r, idx) => (
+                <tr
+                  key={r.id}
+                  className={`${idx % 2 === 1 ? 'bg-surface/40 ' : ''}transition-colors hover:bg-surface-container`}
+                >
                   <TableTd mono nowrap>
                     {r.id}
                   </TableTd>
@@ -237,7 +246,7 @@ export default function ProgramDetail() {
                   <TableTd align="right" nowrap>
                     <Link
                       to={`/requests/${r.id}`}
-                      className="inline-flex items-center justify-center rounded-[4px] border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-900 hover:border-slate-300 hover:bg-slate-50"
+                      className="ios-press inline-flex min-h-[44px] items-center justify-center rounded-[14px] bg-surface-container px-4 text-[13px] font-medium text-on-surface hover:bg-surface-high"
                     >
                       View
                     </Link>
@@ -249,8 +258,8 @@ export default function ProgramDetail() {
         )}
       </section>
 
-      <section className="space-y-2">
-        <h2 className="text-[15px] leading-6 font-semibold text-slate-900">
+      <section className="space-y-3">
+        <h2 className="text-[18px] leading-6 font-semibold text-on-surface">
           Graduate outcomes ({programOutcomes.length})
         </h2>
         {programOutcomes.length === 0 ? (
@@ -268,8 +277,11 @@ export default function ProgramDetail() {
               </tr>
             </thead>
             <tbody>
-              {programOutcomes.map((o) => (
-                <tr key={o.id} className="hover:bg-slate-50">
+              {programOutcomes.map((o, idx) => (
+                <tr
+                  key={o.id}
+                  className={`${idx % 2 === 1 ? 'bg-surface/40 ' : ''}transition-colors hover:bg-surface-container`}
+                >
                   <TableTd mono nowrap>
                     {o.cohort}
                   </TableTd>

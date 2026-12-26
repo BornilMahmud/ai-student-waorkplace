@@ -34,7 +34,7 @@ const STATUS_OPTIONS: RequestStatus[] = [
 ];
 
 const COMPACT_CONTROL_CLASS =
-  'rounded-[4px] border border-slate-200 bg-white px-2.5 py-1 text-[13px] leading-5 text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500';
+  'min-h-[44px] rounded-[14px] bg-surface-container px-4 py-2 text-[14px] leading-5 text-on-surface placeholder:text-on-surface-variant focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-45';
 
 export default function Admin() {
   const { showToast } = useToast();
@@ -156,7 +156,7 @@ export default function Admin() {
       {!isAdmin && (
         <div
           role="status"
-          className="rounded-[4px] border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] leading-5 text-amber-800"
+          className="rounded-[14px] bg-warn-container px-4 py-3 text-[14px] leading-5 font-medium text-on-warn-container"
         >
           Admin role required.
         </div>
@@ -165,7 +165,7 @@ export default function Admin() {
       {error && (
         <div
           role="alert"
-          className="rounded-[4px] border border-red-200 bg-red-50 px-3 py-2 text-[13px] leading-5 text-red-800"
+          className="rounded-[14px] bg-danger-container px-4 py-3 text-[14px] leading-5 font-medium text-on-danger-container"
         >
           {error}
         </div>
@@ -174,7 +174,7 @@ export default function Admin() {
       {message && (
         <div
           role="status"
-          className="rounded-[4px] border border-emerald-200 bg-emerald-50 px-3 py-2 text-[13px] leading-5 text-emerald-800"
+          className="rounded-[14px] bg-success-container px-4 py-3 text-[14px] leading-5 font-medium text-on-success-container"
         >
           {message}
         </div>
@@ -192,10 +192,15 @@ export default function Admin() {
           </tr>
         </thead>
         <tbody>
-          {requests.map((req) => {
+          {requests.map((req, idx) => {
             const isConfirming = confirmOverrideId === req.id;
             return (
-              <tr key={req.id} className="hover:bg-slate-50">
+              <tr
+                key={req.id}
+                className={`transition-colors hover:bg-surface-container ${
+                  idx % 2 === 1 ? 'bg-surface/40' : ''
+                }`}
+              >
                 <TableTd mono nowrap>
                   {req.id}
                 </TableTd>
@@ -232,24 +237,16 @@ export default function Admin() {
                     onChange={(e) =>
                       setReasons((prev) => ({ ...prev, [req.id]: e.target.value }))
                     }
-                    className={`${COMPACT_CONTROL_CLASS} w-40`}
+                    className={`${COMPACT_CONTROL_CLASS} w-44`}
                   />
                 </TableTd>
                 <TableTd nowrap>
                   {isConfirming ? (
-                    <div className="flex items-center gap-1.5">
-                      <Button
-                        variant="primary"
-                        onClick={() => executeOverride(req)}
-                        className="px-2.5 py-1 text-xs"
-                      >
+                    <div className="flex items-center gap-2">
+                      <Button variant="primary" onClick={() => executeOverride(req)}>
                         Confirm
                       </Button>
-                      <Button
-                        variant="secondary"
-                        onClick={() => setConfirmOverrideId(null)}
-                        className="px-2.5 py-1 text-xs"
-                      >
+                      <Button variant="secondary" onClick={() => setConfirmOverrideId(null)}>
                         Cancel
                       </Button>
                     </div>
@@ -258,7 +255,6 @@ export default function Admin() {
                       variant="secondary"
                       disabled={!isAdmin}
                       onClick={() => requestOverride(req)}
-                      className="px-2.5 py-1 text-xs"
                     >
                       Override
                     </Button>

@@ -9,6 +9,7 @@ import {
   EmptyState,
   GapBadge,
   PageHeader,
+  SurfaceCard,
   TableTd,
   TableTh,
   TableWrapper,
@@ -33,7 +34,7 @@ const SKILLS_TABS = [
 const GAP_FILTERS: Array<'All' | GapLevel> = ['All', 'High', 'Medium', 'Low'];
 
 const CONTROL_CLASS =
-  'rounded-[4px] border border-slate-200 bg-white px-3 py-1.5 text-[13px] leading-5 text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800';
+  'min-h-[44px] rounded-[14px] bg-surface-container px-4 py-2 text-[14px] leading-5 text-on-surface placeholder:text-on-surface-variant focus:outline-none focus-visible:bg-surface-high';
 
 export default function SkillsMap() {
   const skills = useMemo(() => getSkills(), []);
@@ -148,10 +149,10 @@ export default function SkillsMap() {
   const sortMark = (key: SortKey) => (sortKey === key ? (sortAsc ? ' ↑' : ' ↓') : '');
 
   const sortBtnClass =
-    'uppercase tracking-wide focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800 hover:text-slate-900';
+    'ios-press uppercase tracking-wide transition-colors hover:text-on-surface';
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <PageHeader
         title="Skills"
         action={
@@ -168,7 +169,7 @@ export default function SkillsMap() {
 
       <SectionTabs tabs={SKILLS_TABS} />
 
-      <div className="flex flex-wrap items-center gap-3 rounded-[4px] border border-slate-200 bg-white p-3">
+      <SurfaceCard className="flex flex-wrap items-center gap-3 p-4">
         <input
           type="search"
           aria-label="Search skills"
@@ -177,8 +178,11 @@ export default function SkillsMap() {
           onChange={(e) => updateQuery(e.target.value)}
           className={`${CONTROL_CLASS} min-w-[200px] flex-1`}
         />
-        <div className="flex items-center gap-2">
-          <label htmlFor="gap-filter" className="text-[13px] leading-5 font-medium text-slate-700">
+        <div className="flex items-center gap-2.5">
+          <label
+            htmlFor="gap-filter"
+            className="text-[14px] leading-5 font-medium text-on-surface-variant"
+          >
             Gap
           </label>
           <select
@@ -194,7 +198,7 @@ export default function SkillsMap() {
             ))}
           </select>
         </div>
-      </div>
+      </SurfaceCard>
 
       {rows.length === 0 ? (
         <EmptyState message="No matching skills." />
@@ -252,12 +256,15 @@ export default function SkillsMap() {
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => (
-              <tr key={r.id} className="hover:bg-slate-50">
+            {rows.map((r, idx) => (
+              <tr
+                key={r.id}
+                className={`${idx % 2 === 1 ? 'bg-surface/40' : ''} transition-colors hover:bg-surface-container`}
+              >
                 <TableTd nowrap>
                   <Link
                     to={`/skills/${r.id}`}
-                    className="font-medium text-blue-900 underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800"
+                    className="font-medium text-primary underline-offset-2 hover:underline"
                   >
                     {r.name}
                   </Link>
@@ -281,7 +288,7 @@ export default function SkillsMap() {
                         [r.id]: Number(e.target.value),
                       }))
                     }
-                    className="w-24 align-middle accent-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800"
+                    className="w-24 align-middle accent-primary"
                   />
                 </TableTd>
                 <TableTd align="right" mono>
@@ -309,7 +316,7 @@ export default function SkillsMap() {
                 <TableTd align="right" nowrap>
                   <Link
                     to={`/requests?skill=${encodeURIComponent(r.id)}`}
-                    className="inline-flex items-center justify-center rounded-[4px] border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-blue-900 hover:border-blue-300 hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800"
+                    className="ios-press inline-flex min-h-[44px] items-center justify-center rounded-[14px] bg-surface-container px-4 text-[13px] font-medium text-primary transition-colors hover:bg-surface-high"
                   >
                     Create request
                   </Link>

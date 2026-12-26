@@ -3,14 +3,16 @@ import { Link } from 'react-router-dom';
 import { getOutcomes, getPrograms, getSkills } from '../data/repo';
 import {
   Breadcrumb,
+  Field,
   PageHeader,
+  SurfaceCard,
   TableTd,
   TableTh,
   TableWrapper,
 } from '../components/ui';
 
 const SELECT_CLASS =
-  'w-full rounded-[4px] border border-slate-200 bg-white px-3 py-1.5 text-[13px] leading-5 text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800';
+  'w-full min-h-[44px] rounded-[14px] bg-surface-container px-4 py-2.5 text-[14px] leading-5 text-on-surface focus:outline-none focus-visible:bg-surface-high';
 
 export default function ProgramCompare() {
   const programs = useMemo(() => getPrograms(), []);
@@ -37,18 +39,15 @@ export default function ProgramCompare() {
     outcomes.filter((o) => o.programId === programId).length;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <Breadcrumb
         items={[{ label: 'Programs', to: '/programs' }, { label: 'Compare' }]}
       />
 
       <PageHeader title="Compare programs" />
 
-      <div className="grid grid-cols-1 gap-4 rounded-[4px] border border-slate-200 bg-white p-4 sm:grid-cols-2">
-        <div className="flex flex-col gap-1">
-          <label htmlFor="compare-left" className="text-xs font-medium uppercase text-slate-600">
-            Program A
-          </label>
+      <SurfaceCard className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Field label="Program A" htmlFor="compare-left">
           <select
             id="compare-left"
             value={leftId}
@@ -61,12 +60,9 @@ export default function ProgramCompare() {
               </option>
             ))}
           </select>
-        </div>
+        </Field>
 
-        <div className="flex flex-col gap-1">
-          <label htmlFor="compare-right" className="text-xs font-medium uppercase text-slate-600">
-            Program B
-          </label>
+        <Field label="Program B" htmlFor="compare-right">
           <select
             id="compare-right"
             value={rightId}
@@ -79,8 +75,8 @@ export default function ProgramCompare() {
               </option>
             ))}
           </select>
-        </div>
-      </div>
+        </Field>
+      </SurfaceCard>
 
       {left && right ? (
         <TableWrapper>
@@ -88,49 +84,49 @@ export default function ProgramCompare() {
             <tr>
               <TableTh>Metric</TableTh>
               <TableTh>
-                <Link to={`/programs/${left.id}`} className="text-blue-900 hover:underline">
+                <Link to={`/programs/${left.id}`} className="text-primary underline-offset-2 hover:underline">
                   {left.code} - {left.name}
                 </Link>
               </TableTh>
               <TableTh>
-                <Link to={`/programs/${right.id}`} className="text-blue-900 hover:underline">
+                <Link to={`/programs/${right.id}`} className="text-primary underline-offset-2 hover:underline">
                   {right.code} - {right.name}
                 </Link>
               </TableTh>
             </tr>
           </thead>
           <tbody>
-            <tr className="hover:bg-slate-50">
+            <tr className="transition-colors hover:bg-surface-container">
               <TableTd nowrap>Department</TableTd>
               <TableTd>{left.department}</TableTd>
               <TableTd>{right.department}</TableTd>
             </tr>
-            <tr className="hover:bg-slate-50">
+            <tr className="bg-surface/40 transition-colors hover:bg-surface-container">
               <TableTd nowrap>Credits</TableTd>
               <TableTd mono>{left.credits}</TableTd>
               <TableTd mono>{right.credits}</TableTd>
             </tr>
-            <tr className="hover:bg-slate-50">
+            <tr className="transition-colors hover:bg-surface-container">
               <TableTd nowrap>Enrolled</TableTd>
               <TableTd mono>{left.enrolled}</TableTd>
               <TableTd mono>{right.enrolled}</TableTd>
             </tr>
-            <tr className="hover:bg-slate-50">
+            <tr className="bg-surface/40 transition-colors hover:bg-surface-container">
               <TableTd nowrap>Placement %</TableTd>
               <TableTd mono>{left.avgPlacementRate}%</TableTd>
               <TableTd mono>{right.avgPlacementRate}%</TableTd>
             </tr>
-            <tr className="hover:bg-slate-50">
+            <tr className="transition-colors hover:bg-surface-container">
               <TableTd nowrap>Outcomes count</TableTd>
               <TableTd mono>{outcomesCount(left.id)}</TableTd>
               <TableTd mono>{outcomesCount(right.id)}</TableTd>
             </tr>
-            <tr className="hover:bg-slate-50">
+            <tr className="bg-surface/40 transition-colors hover:bg-surface-container">
               <TableTd nowrap>Covered skills ({left.coveredSkillIds.length} / {right.coveredSkillIds.length})</TableTd>
               <TableTd>{left.coveredSkillIds.map(skillName).join(', ') || 'None'}</TableTd>
               <TableTd>{right.coveredSkillIds.map(skillName).join(', ') || 'None'}</TableTd>
             </tr>
-            <tr className="hover:bg-slate-50">
+            <tr className="transition-colors hover:bg-surface-container">
               <TableTd nowrap>Missing skills</TableTd>
               <TableTd>{missingNames(left.coveredSkillIds) || 'None'}</TableTd>
               <TableTd>{missingNames(right.coveredSkillIds) || 'None'}</TableTd>

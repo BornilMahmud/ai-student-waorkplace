@@ -59,7 +59,7 @@ export default function Status() {
       {error && (
         <div
           role="alert"
-          className="rounded-[4px] border border-red-200 bg-red-50 px-3 py-2 text-[13px] leading-5 text-red-800"
+          className="rounded-[14px] bg-danger-container px-4 py-3 text-[13px] font-medium leading-5 text-on-danger-container"
         >
           {error}
         </div>
@@ -73,13 +73,13 @@ export default function Status() {
           </tr>
         </thead>
         <tbody>
-          <tr className="hover:bg-slate-50">
+          <tr className="transition-colors hover:bg-surface-container">
             <TableTd>Health</TableTd>
             <TableTd align="right" mono nowrap>
               {httpCode !== null ? `HTTP ${httpCode}${health?.ok ? ' OK' : ''}` : '—'}
             </TableTd>
           </tr>
-          <tr className="hover:bg-slate-50">
+          <tr className="bg-surface/40 transition-colors hover:bg-surface-container">
             <TableTd>AI Mode</TableTd>
             <TableTd align="right" nowrap>
               {health ? (
@@ -91,31 +91,31 @@ export default function Status() {
               )}
             </TableTd>
           </tr>
-          <tr className="hover:bg-slate-50">
+          <tr className="transition-colors hover:bg-surface-container">
             <TableTd>Model</TableTd>
             <TableTd align="right" mono nowrap>
               {health?.model ?? '—'}
             </TableTd>
           </tr>
-          <tr className="hover:bg-slate-50">
+          <tr className="bg-surface/40 transition-colors hover:bg-surface-container">
             <TableTd>localStorage Keys</TableTd>
             <TableTd align="right" mono nowrap>
               {stats.keys}
             </TableTd>
           </tr>
-          <tr className="hover:bg-slate-50">
+          <tr className="transition-colors hover:bg-surface-container">
             <TableTd>localStorage Bytes</TableTd>
             <TableTd align="right" mono nowrap>
               {stats.approxBytes}
             </TableTd>
           </tr>
-          <tr className="hover:bg-slate-50">
+          <tr className="bg-surface/40 transition-colors hover:bg-surface-container">
             <TableTd>Requests</TableTd>
             <TableTd align="right" mono nowrap>
               {stats.requestCount}
             </TableTd>
           </tr>
-          <tr className="hover:bg-slate-50">
+          <tr className="transition-colors hover:bg-surface-container">
             <TableTd>Audit Entries</TableTd>
             <TableTd align="right" mono nowrap>
               {stats.auditCount}

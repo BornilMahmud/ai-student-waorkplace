@@ -8,6 +8,7 @@ import {
   Field,
   PageHeader,
   StatusBadge,
+  SurfaceCard,
   TableTd,
   TableTh,
   TableWrapper,
@@ -31,7 +32,7 @@ const AI_TABS = [
 ];
 
 const CONTROL_CLASS =
-  'w-full rounded-[4px] border border-slate-200 bg-white px-2.5 py-1.5 text-[13px] leading-5 text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800';
+  'w-full min-h-[44px] rounded-[14px] bg-surface-container px-4 py-2.5 text-[14px] leading-5 text-on-surface placeholder:text-on-surface-variant focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
 
 export default function Planner() {
   const programs = useMemo(() => getPrograms(), []);
@@ -176,96 +177,95 @@ export default function Planner() {
 
       <SectionTabs tabs={AI_TABS} />
 
-      <form
-        onSubmit={handleSubmit}
-        className="space-y-4 rounded-[4px] border border-slate-200 bg-white p-4"
-      >
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="Program" htmlFor="planner-program">
-            <select
-              id="planner-program"
-              value={programId}
-              onChange={(e) => setProgramId(e.target.value)}
-              className={CONTROL_CLASS}
-            >
-              {programs.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </Field>
+      <form onSubmit={handleSubmit}>
+        <SurfaceCard className="space-y-5">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Field label="Program" htmlFor="planner-program">
+              <select
+                id="planner-program"
+                value={programId}
+                onChange={(e) => setProgramId(e.target.value)}
+                className={CONTROL_CLASS}
+              >
+                {programs.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
 
-          <Field label="Target Skill" htmlFor="planner-skill">
-            <select
-              id="planner-skill"
-              value={targetSkill}
-              onChange={(e) => setTargetSkill(e.target.value)}
-              className={CONTROL_CLASS}
-            >
-              {skills.map((s) => (
-                <option key={s.id} value={s.name}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </Field>
+            <Field label="Target Skill" htmlFor="planner-skill">
+              <select
+                id="planner-skill"
+                value={targetSkill}
+                onChange={(e) => setTargetSkill(e.target.value)}
+                className={CONTROL_CLASS}
+              >
+                {skills.map((s) => (
+                  <option key={s.id} value={s.name}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
 
-          <Field label="Weekly Hours" htmlFor="planner-hours">
-            <input
-              id="planner-hours"
-              type="number"
-              min={1}
-              max={40}
-              value={weeklyHours}
-              onChange={(e) => setWeeklyHours(Number(e.target.value))}
-              required
+            <Field label="Weekly Hours" htmlFor="planner-hours">
+              <input
+                id="planner-hours"
+                type="number"
+                min={1}
+                max={40}
+                value={weeklyHours}
+                onChange={(e) => setWeeklyHours(Number(e.target.value))}
+                required
+                className={CONTROL_CLASS}
+              />
+            </Field>
+
+            <Field label="Target Role" htmlFor="planner-role">
+              <input
+                id="planner-role"
+                type="text"
+                value={targetRole}
+                onChange={(e) => setTargetRole(e.target.value)}
+                required
+                className={CONTROL_CLASS}
+              />
+            </Field>
+          </div>
+
+          <Field label="Focus" htmlFor="planner-focus" error={error || undefined}>
+            <textarea
+              id="planner-focus"
+              rows={2}
+              value={focusNotes}
+              onChange={(e) => setFocusNotes(e.target.value)}
               className={CONTROL_CLASS}
             />
           </Field>
 
-          <Field label="Target Role" htmlFor="planner-role">
-            <input
-              id="planner-role"
-              type="text"
-              value={targetRole}
-              onChange={(e) => setTargetRole(e.target.value)}
-              required
-              className={CONTROL_CLASS}
-            />
-          </Field>
-        </div>
-
-        <Field label="Focus" htmlFor="planner-focus" error={error || undefined}>
-          <textarea
-            id="planner-focus"
-            rows={2}
-            value={focusNotes}
-            onChange={(e) => setFocusNotes(e.target.value)}
-            className={CONTROL_CLASS}
-          />
-        </Field>
-
-        <div className="pt-1">
-          <Button type="submit" variant="primary" disabled={loading}>
-            {loading ? 'Running...' : 'Run plan'}
-          </Button>
-        </div>
+          <div className="pt-1">
+            <Button type="submit" variant="primary" disabled={loading}>
+              {loading ? 'Running...' : 'Run plan'}
+            </Button>
+          </div>
+        </SurfaceCard>
       </form>
 
       {result && (
         <div className="space-y-6">
-          <section className="space-y-3 rounded-[4px] border border-slate-200 bg-white p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
+          <SurfaceCard className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <StatusBadge>{result.mode}</StatusBadge>
                 {resultMeta ? (
-                  <span className="text-xs text-slate-600">
+                  <span className="text-[13px] text-on-surface-variant">
                     {resultMeta.programName} / {resultMeta.targetSkill} / {resultMeta.weeklyHours}h per week
                   </span>
                 ) : null}
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-2.5">
                 <Button variant="secondary" onClick={handleSavePlan}>
                   Save plan
                 </Button>
@@ -274,11 +274,11 @@ export default function Planner() {
                 </Button>
               </div>
             </div>
-            <p className="text-[13px] leading-5 text-slate-900">{result.overview}</p>
-          </section>
+            <p className="text-[14px] leading-6 text-on-surface">{result.overview}</p>
+          </SurfaceCard>
 
           <section className="space-y-3">
-            <h2 className="text-[15px] leading-6 font-semibold text-slate-900">
+            <h2 className="text-[18px] leading-6 font-semibold tracking-tight text-on-surface">
               12-Week Roadmap
             </h2>
             <TableWrapper>
@@ -292,7 +292,12 @@ export default function Planner() {
               </thead>
               <tbody>
                 {result.phases.map((p, idx) => (
-                  <tr key={`${p.phase}-${idx}`} className="hover:bg-slate-50">
+                  <tr
+                    key={`${p.phase}-${idx}`}
+                    className={`transition-colors hover:bg-surface-container ${
+                      idx % 2 === 1 ? 'bg-surface/40' : ''
+                    }`}
+                  >
                     <TableTd nowrap>{p.phase}</TableTd>
                     <TableTd>{p.focus}</TableTd>
                     <TableTd>{p.deliverables.join('; ')}</TableTd>
@@ -305,24 +310,35 @@ export default function Planner() {
             </TableWrapper>
           </section>
 
-          <section className="space-y-2">
-            <h2 className="text-[15px] leading-6 font-semibold text-slate-900">Skills</h2>
-            <div className="flex flex-wrap gap-2">
-              {result.skillsToAdd.map((s) => (
-                <StatusBadge key={s}>{s}</StatusBadge>
-              ))}
-            </div>
+          <section className="space-y-3">
+            <h2 className="text-[18px] leading-6 font-semibold tracking-tight text-on-surface">
+              Skills
+            </h2>
+            <SurfaceCard className="p-4">
+              <div className="flex flex-wrap gap-2">
+                {result.skillsToAdd.map((s) => (
+                  <span
+                    key={s}
+                    className="rounded-[10px] bg-surface-container px-3 py-1.5 text-[13px] font-medium text-on-surface"
+                  >
+                    {s}
+                  </span>
+                ))}
+              </div>
+            </SurfaceCard>
           </section>
 
           <section className="space-y-3">
-            <h2 className="text-[15px] leading-6 font-semibold text-slate-900">Trace</h2>
+            <h2 className="text-[18px] leading-6 font-semibold tracking-tight text-on-surface">
+              Trace
+            </h2>
             <TraceTable trace={result.trace} />
           </section>
         </div>
       )}
 
       <section className="space-y-3">
-        <h2 className="text-[15px] leading-6 font-semibold text-slate-900">
+        <h2 className="text-[18px] leading-6 font-semibold tracking-tight text-on-surface">
           Saved plans ({savedPlans.length})
         </h2>
         {savedPlans.length === 0 ? (
@@ -340,8 +356,13 @@ export default function Planner() {
               </tr>
             </thead>
             <tbody>
-              {savedPlans.map((sp) => (
-                <tr key={sp.id} className="hover:bg-slate-50">
+              {savedPlans.map((sp, idx) => (
+                <tr
+                  key={sp.id}
+                  className={`transition-colors hover:bg-surface-container ${
+                    idx % 2 === 1 ? 'bg-surface/40' : ''
+                  }`}
+                >
                   <TableTd mono nowrap>
                     {sp.createdAt.replace('T', ' ').slice(0, 16)}
                   </TableTd>
@@ -354,19 +375,11 @@ export default function Planner() {
                     <StatusBadge>{sp.mode}</StatusBadge>
                   </TableTd>
                   <TableTd align="right" nowrap>
-                    <div className="inline-flex gap-1.5">
-                      <Button
-                        variant="secondary"
-                        onClick={() => handleLoadSaved(sp)}
-                        className="px-2.5 py-1 text-xs"
-                      >
+                    <div className="inline-flex gap-2">
+                      <Button variant="secondary" onClick={() => handleLoadSaved(sp)}>
                         View
                       </Button>
-                      <Button
-                        variant="secondary"
-                        onClick={() => handleDeleteSaved(sp.id)}
-                        className="px-2.5 py-1 text-xs"
-                      >
+                      <Button variant="danger" onClick={() => handleDeleteSaved(sp.id)}>
                         Delete
                       </Button>
                     </div>

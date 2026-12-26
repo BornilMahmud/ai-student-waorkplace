@@ -29,8 +29,13 @@ export default function Features() {
           </tr>
         </thead>
         <tbody>
-          {CLAIMS.map((row) => (
-            <tr key={row.id} className="hover:bg-slate-50">
+          {CLAIMS.map((row, idx) => (
+            <tr
+              key={row.id}
+              className={`${
+                idx % 2 === 1 ? 'bg-surface/40' : ''
+              } transition-colors hover:bg-surface-container`}
+            >
               <TableTd mono nowrap>
                 {row.id}
               </TableTd>
@@ -38,7 +43,7 @@ export default function Features() {
               <TableTd nowrap>
                 <Link
                   to={row.route}
-                  className="font-mono text-xs text-blue-800 underline underline-offset-2 hover:text-blue-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800"
+                  className="ios-press inline-flex min-h-[44px] items-center rounded-[14px] px-3 font-mono text-[13px] font-medium text-primary hover:bg-primary-container hover:text-on-primary-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
                   {row.route}
                 </Link>
