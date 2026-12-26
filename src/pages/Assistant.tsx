@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import SectionTabs from '../components/SectionTabs';
+import { useToast } from '../components/Toast';
 import TraceTable from '../components/TraceTable';
 import {
   Button,
@@ -20,10 +21,11 @@ const AI_TABS = [
 ];
 
 const CONTROL_CLASS =
-  'w-full rounded-[6px] border border-neutral-300 bg-white px-3 py-2 text-[14px] leading-5 text-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black';
+  'w-full rounded-[6px] border border-slate-200 bg-white px-3 py-2 text-[14px] leading-5 text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600';
 
 export default function Assistant() {
   const docs = useMemo(() => getKnowledgeDocs(), []);
+  const { showToast } = useToast();
   const [question, setQuestion] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
@@ -65,6 +67,7 @@ export default function Assistant() {
         entityId: 'ASSISTANT',
         summary: `Queried assistant (${data.mode}, ${data.citations.length} citations)`,
       });
+      showToast(`Answer ready (${data.mode}).`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Request failed.');
     } finally {
@@ -83,7 +86,7 @@ export default function Assistant() {
 
       <form
         onSubmit={handleSubmit}
-        className="space-y-4 rounded-[6px] border border-neutral-300 bg-neutral-50 p-6"
+        className="space-y-4 rounded-[6px] border border-slate-200 bg-white p-6 shadow-sm"
       >
         <Field label="Question" htmlFor="assistant-question" error={error || undefined}>
           <textarea
@@ -105,17 +108,17 @@ export default function Assistant() {
 
       {result && (
         <div className="space-y-8">
-          <section className="space-y-4 rounded-[6px] border border-neutral-300 bg-white p-6">
-            <p className="text-[14px] leading-5 text-black">{result.answer}</p>
-            <div className="border-t border-neutral-200 pt-4">
-              <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-600">
+          <section className="space-y-4 rounded-[6px] border border-slate-200 bg-white p-6 shadow-sm">
+            <p className="text-[14px] leading-5 text-slate-900">{result.answer}</p>
+            <div className="border-t border-slate-200 pt-4">
+              <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
                 Citations
               </h2>
               <ul className="space-y-2">
                 {result.citations.map((title) => (
                   <li
                     key={title}
-                    className="rounded-[4px] border border-neutral-300 bg-neutral-50 px-3 py-2 font-mono text-xs text-black"
+                    className="rounded-[4px] border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-xs text-slate-900"
                   >
                     {title}
                   </li>
@@ -125,14 +128,14 @@ export default function Assistant() {
           </section>
 
           <section className="space-y-4">
-            <h2 className="text-[16px] leading-6 font-semibold text-black">Trace</h2>
+            <h2 className="text-[16px] leading-6 font-semibold text-slate-900">Trace</h2>
             <TraceTable trace={result.trace} />
           </section>
         </div>
       )}
 
       <section className="space-y-4">
-        <h2 className="text-[16px] leading-6 font-semibold text-black">Documents</h2>
+        <h2 className="text-[16px] leading-6 font-semibold text-slate-900">Documents</h2>
         <TableWrapper>
           <thead>
             <tr>
@@ -142,7 +145,7 @@ export default function Assistant() {
           </thead>
           <tbody>
             {docs.map((doc) => (
-              <tr key={doc.id} className="align-top hover:bg-neutral-50">
+              <tr key={doc.id} className="align-top hover:bg-slate-50">
                 <TableTd nowrap>{doc.title}</TableTd>
                 <TableTd>{doc.content}</TableTd>
               </tr>

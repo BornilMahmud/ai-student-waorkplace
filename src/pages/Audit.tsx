@@ -55,7 +55,7 @@ export default function Audit() {
           </thead>
           <tbody>
             {entries.map((e) => (
-              <tr key={e.id} className="hover:bg-neutral-50">
+              <tr key={e.id} className="hover:bg-slate-50">
                 <TableTd mono nowrap>
                   {e.timestamp.replace('T', ' ').slice(0, 19)}
                 </TableTd>

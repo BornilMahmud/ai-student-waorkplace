@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import SectionTabs from '../components/SectionTabs';
+import { useToast } from '../components/Toast';
 import TraceTable from '../components/TraceTable';
 import {
   Button,
@@ -20,12 +21,13 @@ const AI_TABS = [
 ];
 
 const CONTROL_CLASS =
-  'w-full rounded-[6px] border border-neutral-300 bg-white px-3 py-2 text-[14px] leading-5 text-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black';
+  'w-full rounded-[6px] border border-slate-200 bg-white px-3 py-2 text-[14px] leading-5 text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600';
 
 export default function Insights() {
   const programs = useMemo(() => getPrograms(), []);
   const skills = useMemo(() => getSkills(), []);
   const outcomes = useMemo(() => getOutcomes(), []);
+  const { showToast } = useToast();
   const [focus, setFocus] = useState<string>('Overall Workforce Alignment');
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
@@ -59,6 +61,7 @@ export default function Insights() {
         entityId: 'INSIGHTS',
         summary: `Generated insights (${data.mode})`,
       });
+      showToast(`Insights ready (${data.mode}).`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Request failed.');
     } finally {
@@ -77,7 +80,7 @@ export default function Insights() {
 
       <form
         onSubmit={handleSubmit}
-        className="space-y-4 rounded-[6px] border border-neutral-300 bg-neutral-50 p-6"
+        className="space-y-4 rounded-[6px] border border-slate-200 bg-white p-6 shadow-sm"
       >
         <Field label="Focus" htmlFor="insights-focus" error={error || undefined}>
           <select
@@ -101,12 +104,12 @@ export default function Insights() {
 
       {result && (
         <div className="space-y-8">
-          <section className="rounded-[6px] border border-neutral-300 bg-white p-6 text-[14px] leading-5 text-black">
+          <section className="rounded-[6px] border border-slate-200 bg-white p-6 text-[14px] leading-5 text-slate-900 shadow-sm">
             {result.summary}
           </section>
 
           <section className="space-y-4">
-            <h2 className="text-[16px] leading-6 font-semibold text-black">Findings</h2>
+            <h2 className="text-[16px] leading-6 font-semibold text-slate-900">Findings</h2>
             <TableWrapper>
               <thead>
                 <tr>
@@ -117,7 +120,7 @@ export default function Insights() {
               </thead>
               <tbody>
                 {result.findings.map((f, idx) => (
-                  <tr key={`${f.area}-${idx}`} className="hover:bg-neutral-50">
+                  <tr key={`${f.area}-${idx}`} className="hover:bg-slate-50">
                     <TableTd nowrap>{f.area}</TableTd>
                     <TableTd align="right" mono nowrap>
                       {f.metric}
@@ -130,8 +133,10 @@ export default function Insights() {
           </section>
 
           <section className="space-y-4">
-            <h2 className="text-[16px] leading-6 font-semibold text-black">Recommendations</h2>
-            <ul className="list-disc space-y-2 rounded-[6px] border border-neutral-300 bg-white py-4 pl-8 pr-6 text-[14px] leading-5 text-black">
+            <h2 className="text-[16px] leading-6 font-semibold text-slate-900">
+              Recommendations
+            </h2>
+            <ul className="list-disc space-y-2 rounded-[6px] border border-slate-200 bg-white py-4 pl-8 pr-6 text-[14px] leading-5 text-slate-900 shadow-sm">
               {result.recommendations.map((rec, idx) => (
                 <li key={idx}>{rec}</li>
               ))}
@@ -139,7 +144,7 @@ export default function Insights() {
           </section>
 
           <section className="space-y-4">
-            <h2 className="text-[16px] leading-6 font-semibold text-black">Trace</h2>
+            <h2 className="text-[16px] leading-6 font-semibold text-slate-900">Trace</h2>
             <TraceTable trace={result.trace} />
           </section>
         </div>

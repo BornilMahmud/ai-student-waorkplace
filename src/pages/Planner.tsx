@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import SectionTabs from '../components/SectionTabs';
+import { useToast } from '../components/Toast';
 import TraceTable from '../components/TraceTable';
 import {
   Button,
@@ -20,11 +21,12 @@ const AI_TABS = [
 ];
 
 const CONTROL_CLASS =
-  'w-full rounded-[6px] border border-neutral-300 bg-white px-3 py-2 text-[14px] leading-5 text-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black';
+  'w-full rounded-[6px] border border-slate-200 bg-white px-3 py-2 text-[14px] leading-5 text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600';
 
 export default function Planner() {
   const programs = useMemo(() => getPrograms(), []);
   const skills = useMemo(() => getSkills(), []);
+  const { showToast } = useToast();
   const [programId, setProgramId] = useState<string>(programs[0]?.id ?? '');
   const [targetRole, setTargetRole] = useState<string>('AI Systems Engineer');
   const [focusNotes, setFocusNotes] = useState<string>('');
@@ -70,6 +72,7 @@ export default function Planner() {
         entityId: program?.id ?? 'PLANNER',
         summary: `Generated roadmap (${data.mode})`,
       });
+      showToast(`Planner complete (${data.mode}).`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Request failed.');
     } finally {
@@ -88,7 +91,7 @@ export default function Planner() {
 
       <form
         onSubmit={handleSubmit}
-        className="space-y-4 rounded-[6px] border border-neutral-300 bg-neutral-50 p-6"
+        className="space-y-4 rounded-[6px] border border-slate-200 bg-white p-6 shadow-sm"
       >
         <Field label="Program" htmlFor="planner-program">
           <select
@@ -135,12 +138,14 @@ export default function Planner() {
 
       {result && (
         <div className="space-y-8">
-          <section className="rounded-[6px] border border-neutral-300 bg-white p-6 text-[14px] leading-5 text-black">
+          <section className="rounded-[6px] border border-slate-200 bg-white p-6 text-[14px] leading-5 text-slate-900 shadow-sm">
             {result.overview}
           </section>
 
           <section className="space-y-4">
-            <h2 className="text-[16px] leading-6 font-semibold text-black">12-Week Roadmap</h2>
+            <h2 className="text-[16px] leading-6 font-semibold text-slate-900">
+              12-Week Roadmap
+            </h2>
             <TableWrapper>
               <thead>
                 <tr>
@@ -152,7 +157,7 @@ export default function Planner() {
               </thead>
               <tbody>
                 {result.phases.map((p, idx) => (
-                  <tr key={`${p.phase}-${idx}`} className="hover:bg-neutral-50">
+                  <tr key={`${p.phase}-${idx}`} className="hover:bg-slate-50">
                     <TableTd nowrap>{p.phase}</TableTd>
                     <TableTd>{p.focus}</TableTd>
                     <TableTd>{p.deliverables.join('; ')}</TableTd>
@@ -166,7 +171,7 @@ export default function Planner() {
           </section>
 
           <section className="space-y-4">
-            <h2 className="text-[16px] leading-6 font-semibold text-black">Skills</h2>
+            <h2 className="text-[16px] leading-6 font-semibold text-slate-900">Skills</h2>
             <div className="flex flex-wrap gap-2">
               {result.skillsToAdd.map((s) => (
                 <StatusBadge key={s}>{s}</StatusBadge>
@@ -175,7 +180,7 @@ export default function Planner() {
           </section>
 
           <section className="space-y-4">
-            <h2 className="text-[16px] leading-6 font-semibold text-black">Trace</h2>
+            <h2 className="text-[16px] leading-6 font-semibold text-slate-900">Trace</h2>
             <TraceTable trace={result.trace} />
           </section>
         </div>

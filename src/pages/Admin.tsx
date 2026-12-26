@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import SectionTabs from '../components/SectionTabs';
+import { useToast } from '../components/Toast';
 import {
   Button,
   PageHeader,
@@ -33,9 +34,10 @@ const STATUS_OPTIONS: RequestStatus[] = [
 ];
 
 const COMPACT_CONTROL_CLASS =
-  'rounded-[6px] border border-neutral-300 bg-white px-2.5 py-1.5 text-[14px] leading-5 text-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-500';
+  'rounded-[6px] border border-slate-200 bg-white px-2.5 py-1.5 text-[14px] leading-5 text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500';
 
 export default function Admin() {
+  const { showToast } = useToast();
   const [role, setRole] = useState<Role>(() => getRole());
   const [requests, setRequests] = useState<AlignmentRequest[]>(() => getRequests());
   const [targetStatus, setTargetStatus] = useState<Record<string, RequestStatus>>({});
@@ -69,7 +71,9 @@ export default function Admin() {
     try {
       adminOverrideStatus(req.id, nextStatus, reason);
       setReasons((prev) => ({ ...prev, [req.id]: '' }));
-      setMessage(`${req.id} updated to ${nextStatus}.`);
+      const msg = `${req.id} updated to ${nextStatus}.`;
+      setMessage(msg);
+      showToast(msg);
       sync();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Override failed.');
@@ -85,6 +89,7 @@ export default function Admin() {
     a.download = `workforce-export-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
+    showToast('JSON exported.');
   };
 
   const handleReset = () => {
@@ -94,6 +99,7 @@ export default function Admin() {
     setTargetStatus({});
     setReasons({});
     setMessage('Demo data reset.');
+    showToast('Demo data reset.');
     sync();
   };
 
@@ -118,7 +124,7 @@ export default function Admin() {
       {!isAdmin && (
         <div
           role="status"
-          className="rounded-[6px] border border-neutral-300 bg-neutral-50 px-4 py-3 text-[14px] leading-5 text-black"
+          className="rounded-[6px] border border-amber-200 bg-amber-50 px-4 py-3 text-[14px] leading-5 text-amber-800"
         >
           Admin role required.
         </div>
@@ -127,7 +133,7 @@ export default function Admin() {
       {error && (
         <div
           role="alert"
-          className="rounded-[6px] border border-black bg-neutral-50 px-4 py-3 text-[14px] leading-5 text-black"
+          className="rounded-[6px] border border-red-200 bg-red-50 px-4 py-3 text-[14px] leading-5 text-red-700"
         >
           {error}
         </div>
@@ -136,7 +142,7 @@ export default function Admin() {
       {message && (
         <div
           role="status"
-          className="rounded-[6px] border border-neutral-400 bg-white px-4 py-3 text-[14px] leading-5 text-black"
+          className="rounded-[6px] border border-emerald-200 bg-emerald-50 px-4 py-3 text-[14px] leading-5 text-emerald-700"
         >
           {message}
         </div>
@@ -155,7 +161,7 @@ export default function Admin() {
         </thead>
         <tbody>
           {requests.map((req) => (
-            <tr key={req.id} className="hover:bg-neutral-50">
+            <tr key={req.id} className="hover:bg-slate-50">
               <TableTd mono nowrap>
                 {req.id}
               </TableTd>

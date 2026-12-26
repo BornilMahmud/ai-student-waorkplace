@@ -34,7 +34,7 @@ export default function Programs() {
         </thead>
         <tbody>
           {programs.map((p) => (
-            <tr key={p.id} className="hover:bg-neutral-50">
+            <tr key={p.id} className="hover:bg-slate-50">
               <TableTd mono nowrap>
                 {p.code}
               </TableTd>

@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import SectionTabs from '../components/SectionTabs';
+import { useToast } from '../components/Toast';
 import {
+  Button,
   EmptyState,
   PageHeader,
   StatusBadge,
@@ -9,6 +11,7 @@ import {
   TableWrapper,
 } from '../components/ui';
 import { getOutcomes } from '../data/repo';
+import { downloadCsv } from '../utils/csv';
 
 const ADMIN_TABS = [
   { label: 'Overrides', to: '/admin' },
@@ -18,10 +21,35 @@ const ADMIN_TABS = [
 
 export default function Outcomes() {
   const outcomes = useMemo(() => getOutcomes(), []);
+  const { showToast } = useToast();
+
+  const handleExportCsv = () => {
+    downloadCsv(
+      `outcomes-${new Date().toISOString().slice(0, 10)}.csv`,
+      ['Cohort', 'Program', 'Placement', 'Employer', 'Role', 'Months to Hire', 'Skill Match %'],
+      outcomes.map((o) => [
+        o.cohort,
+        o.programName,
+        o.status,
+        o.employer,
+        o.role,
+        o.monthsToHire,
+        o.skillMatchPct,
+      ])
+    );
+    showToast('Outcomes CSV exported.');
+  };
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Outcomes" />
+      <PageHeader
+        title="Outcomes"
+        action={
+          <Button variant="secondary" onClick={handleExportCsv}>
+            Export CSV
+          </Button>
+        }
+      />
 
       <SectionTabs tabs={ADMIN_TABS} />
 
@@ -42,7 +70,7 @@ export default function Outcomes() {
           </thead>
           <tbody>
             {outcomes.map((o) => (
-              <tr key={o.id} className="hover:bg-neutral-50">
+              <tr key={o.id} className="hover:bg-slate-50">
                 <TableTd mono nowrap>
                   {o.cohort}
                 </TableTd>

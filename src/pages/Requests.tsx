@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { createRequest, getPrograms, getRequests, getSkills } from '../data/repo';
-import type { AlignmentRequest } from '../types';
+import { useToast } from '../components/Toast';
+import type { AlignmentRequest, RequestStatus } from '../types';
 import {
   Button,
   EmptyState,
@@ -13,17 +14,49 @@ import {
   TableWrapper,
 } from '../components/ui';
 
+const STATUS_OPTIONS: Array<'All' | RequestStatus> = [
+  'All',
+  'Draft',
+  'AI Suggested',
+  'User Confirmed',
+  'Provider Accepted',
+  'Provider Rejected',
+  'Completed',
+];
+
 const INPUT_CLASS =
-  'w-full rounded-[6px] border border-neutral-300 bg-white px-3 py-2 text-[14px] leading-5 text-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black';
+  'w-full rounded-[6px] border border-slate-200 bg-white px-3 py-2 text-[14px] leading-5 text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600';
 
 export default function Requests() {
   const programs = useMemo(() => getPrograms(), []);
   const skills = useMemo(() => getSkills(), []);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { showToast } = useToast();
+
+  const urlStatus = searchParams.get('status');
+  const validStatus: 'All' | RequestStatus =
+    urlStatus && STATUS_OPTIONS.includes(urlStatus as 'All' | RequestStatus)
+      ? (urlStatus as 'All' | RequestStatus)
+      : 'All';
+
+  const urlSkillId = searchParams.get('skill');
+  const matchedUrlSkill = useMemo(
+    () => (urlSkillId ? skills.find((s) => s.id === urlSkillId) : undefined),
+    [skills, urlSkillId]
+  );
+
   const [requests, setRequests] = useState<AlignmentRequest[]>(() => getRequests());
-  const [title, setTitle] = useState<string>('');
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [statusFilter, setStatusFilter] = useState<'All' | RequestStatus>(validStatus);
+
+  const [title, setTitle] = useState<string>(() =>
+    matchedUrlSkill ? `Address ${matchedUrlSkill.name} gap` : ''
+  );
   const [programId, setProgramId] = useState<string>(programs[0]?.id ?? '');
   const [priority, setPriority] = useState<'High' | 'Medium' | 'Low'>('High');
-  const [skillIds, setSkillIds] = useState<string[]>(skills[0] ? [skills[0].id] : []);
+  const [skillIds, setSkillIds] = useState<string[]>(() =>
+    matchedUrlSkill ? [matchedUrlSkill.id] : skills[0] ? [skills[0].id] : []
+  );
   const [description, setDescription] = useState<string>('');
   const [error, setError] = useState<string>('');
 
@@ -37,7 +70,51 @@ export default function Requests() {
     };
   }, []);
 
+  useEffect(() => {
+    const nextStatus = searchParams.get('status');
+    if (nextStatus && STATUS_OPTIONS.includes(nextStatus as 'All' | RequestStatus)) {
+      setStatusFilter(nextStatus as 'All' | RequestStatus);
+    } else if (!nextStatus) {
+      setStatusFilter('All');
+    }
+  }, [searchParams]);
+
+  useEffect(() => {
+    if (matchedUrlSkill) {
+      setSkillIds((prev) =>
+        prev.includes(matchedUrlSkill.id) ? prev : [...prev, matchedUrlSkill.id]
+      );
+      setTitle((prev) => (prev.trim() ? prev : `Address ${matchedUrlSkill.name} gap`));
+    }
+  }, [matchedUrlSkill]);
+
+  const updateStatusFilter = (next: 'All' | RequestStatus) => {
+    setStatusFilter(next);
+    const params = new URLSearchParams(searchParams);
+    if (next === 'All') params.delete('status');
+    else params.set('status', next);
+    setSearchParams(params, { replace: true });
+  };
+
   const programName = (id: string) => programs.find((p) => p.id === id)?.name ?? id;
+
+  const filteredRequests = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return requests.filter((r) => {
+      if (statusFilter !== 'All' && r.status !== statusFilter) return false;
+      if (q) {
+        const prog = programName(r.programId).toLowerCase();
+        if (
+          !r.id.toLowerCase().includes(q) &&
+          !r.title.toLowerCase().includes(q) &&
+          !prog.includes(q)
+        ) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [requests, searchQuery, statusFilter, programs]);
 
   const toggleSkill = (id: string) => {
     setSkillIds((prev) =>
@@ -49,7 +126,7 @@ export default function Requests() {
     e.preventDefault();
     setError('');
     try {
-      createRequest({
+      const created = createRequest({
         title,
         programId,
         skillIds,
@@ -59,6 +136,7 @@ export default function Requests() {
       setTitle('');
       setDescription('');
       setRequests(getRequests());
+      showToast(`Created ${created.id}.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to create request.');
     }
@@ -70,9 +148,9 @@ export default function Requests() {
 
       <form
         onSubmit={handleSubmit}
-        className="space-y-4 rounded-[6px] border border-neutral-300 bg-white p-6"
+        className="space-y-4 rounded-[6px] border border-slate-200 bg-white p-6 shadow-sm"
       >
-        <h2 className="text-[16px] leading-6 font-semibold text-black">
+        <h2 className="text-[16px] leading-6 font-semibold text-slate-900">
           Create Request
         </h2>
 
@@ -116,7 +194,7 @@ export default function Requests() {
         </Field>
 
         <fieldset className="space-y-2">
-          <legend className="text-[14px] leading-5 font-medium text-neutral-900">
+          <legend className="text-[14px] leading-5 font-medium text-slate-900">
             Skills
           </legend>
           <div className="flex flex-wrap gap-2">
@@ -125,10 +203,10 @@ export default function Requests() {
               return (
                 <label
                   key={s.id}
-                  className={`inline-flex cursor-pointer items-center rounded-[4px] border px-2.5 py-1 text-xs font-medium transition-colors focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-black ${
+                  className={`inline-flex cursor-pointer items-center rounded-[4px] border px-2.5 py-1 text-xs font-medium transition-colors focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-indigo-600 ${
                     checked
-                      ? 'border-black bg-black text-white'
-                      : 'border-neutral-300 bg-white text-black hover:border-neutral-400 hover:bg-neutral-50'
+                      ? 'border-indigo-600 bg-indigo-600 text-white'
+                      : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
                   }`}
                 >
                   <input
@@ -162,11 +240,43 @@ export default function Requests() {
       </form>
 
       <section className="space-y-4">
-        <h2 className="text-[16px] leading-6 font-semibold text-black">
+        <h2 className="text-[16px] leading-6 font-semibold text-slate-900">
           All Requests
         </h2>
-        {requests.length === 0 ? (
-          <EmptyState message="No requests." />
+
+        <div className="flex flex-wrap items-center gap-3 rounded-[6px] border border-slate-200 bg-white p-4 shadow-sm">
+          <input
+            type="search"
+            aria-label="Search requests"
+            placeholder="Search requests"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="min-w-[200px] flex-1 rounded-[6px] border border-slate-200 bg-white px-3 py-2 text-[14px] leading-5 text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+          />
+          <div className="flex items-center gap-2">
+            <label
+              htmlFor="status-filter"
+              className="text-[14px] leading-5 font-medium text-slate-700"
+            >
+              Status
+            </label>
+            <select
+              id="status-filter"
+              value={statusFilter}
+              onChange={(e) => updateStatusFilter(e.target.value as 'All' | RequestStatus)}
+              className="rounded-[6px] border border-slate-200 bg-white px-3 py-2 text-[14px] leading-5 text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+            >
+              {STATUS_OPTIONS.map((status) => (
+                <option key={status} value={status}>
+                  {status}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {filteredRequests.length === 0 ? (
+          <EmptyState message="No matching requests." />
         ) : (
           <TableWrapper>
             <thead>
@@ -180,8 +290,8 @@ export default function Requests() {
               </tr>
             </thead>
             <tbody>
-              {requests.map((r) => (
-                <tr key={r.id} className="hover:bg-neutral-50">
+              {filteredRequests.map((r) => (
+                <tr key={r.id} className="hover:bg-slate-50">
                   <TableTd mono nowrap>
                     {r.id}
                   </TableTd>
@@ -194,7 +304,7 @@ export default function Requests() {
                   <TableTd align="right" nowrap>
                     <Link
                       to={`/requests/${r.id}`}
-                      className="inline-flex items-center justify-center rounded-[6px] border border-neutral-300 bg-white px-3 py-1 text-xs font-medium text-black hover:border-neutral-400 hover:bg-neutral-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+                      className="inline-flex items-center justify-center rounded-[6px] border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-900 hover:border-slate-300 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
                     >
                       View
                     </Link>
