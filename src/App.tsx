@@ -3,8 +3,10 @@ import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { getRole, setRole as saveRole } from './data/repo';
 import type { Role } from './types';
 import { BottomSheet, EmptyState, PageHeader } from './components/ui';
+import DemoAccountSheet from './components/DemoAccountSheet';
 import { ThemeProvider, ThemeToggle } from './components/ThemeContext';
 import { ToastProvider } from './components/Toast';
+import { getActiveDemoAccount } from './data/demoAccounts';
 import Home from './pages/Home';
 import SkillsMap from './pages/SkillsMap';
 import SkillDetail from './pages/SkillDetail';
@@ -152,7 +154,9 @@ function RoleSelector({
 export default function App() {
   const [role, setRoleState] = useState<Role>(() => getRole());
   const [menuOpen, setMenuOpen] = useState(false);
+  const [accountsOpen, setAccountsOpen] = useState(false);
   const { pathname } = useLocation();
+  const activeAccount = getActiveDemoAccount(role);
 
   useEffect(() => {
     const syncRole = () => setRoleState(getRole());
@@ -216,6 +220,22 @@ export default function App() {
                 </nav>
 
                 <div className="space-y-4 pt-4">
+                  <button
+                    type="button"
+                    onClick={() => setAccountsOpen(true)}
+                    className="ios-press flex w-full items-center justify-between gap-2 rounded-[16px] bg-surface-container px-3.5 py-2.5 text-left transition-colors hover:bg-surface-high"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate text-[13px] font-semibold text-on-surface">
+                        {activeAccount.name}
+                      </div>
+                      <div className="truncate text-[11px] text-on-surface-variant">
+                        {activeAccount.title} · Switch
+                      </div>
+                    </div>
+                    <span aria-hidden="true" className="text-on-surface-variant">›</span>
+                  </button>
+
                   <div className="space-y-1.5">
                     <div className="px-1 text-[12px] font-medium text-on-surface-variant">
                       Role
@@ -351,6 +371,25 @@ export default function App() {
               title="Menu"
             >
               <div className="space-y-5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setAccountsOpen(true);
+                  }}
+                  className="ios-press flex w-full items-center justify-between gap-2 rounded-[18px] bg-surface-container px-4 py-3 text-left transition-colors hover:bg-surface-high"
+                >
+                  <div className="min-w-0">
+                    <div className="truncate text-[14px] font-semibold text-on-surface">
+                      {activeAccount.name}
+                    </div>
+                    <div className="truncate text-[12px] text-on-surface-variant">
+                      {activeAccount.title} · Demo accounts
+                    </div>
+                  </div>
+                  <span aria-hidden="true" className="text-on-surface-variant">›</span>
+                </button>
+
                 <div className="space-y-2">
                   <div className="px-1 text-[13px] font-medium text-on-surface-variant">
                     Role
@@ -386,6 +425,13 @@ export default function App() {
                 </div>
               </div>
             </BottomSheet>
+
+            <DemoAccountSheet
+              open={accountsOpen}
+              onClose={() => setAccountsOpen(false)}
+              role={role}
+              onSwitchRole={handleRoleChange}
+            />
           </div>
         </ToastProvider>
       </RoleContext.Provider>
