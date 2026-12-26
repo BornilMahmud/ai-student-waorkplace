@@ -64,13 +64,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             <div
               key={toast.id}
               role="status"
-              className="flex items-center justify-between gap-4 rounded-[6px] border border-slate-900 bg-white px-4 py-3 text-[14px] leading-5 text-slate-900 shadow-sm"
+              className="flex items-center justify-between gap-4 rounded-[4px] border border-slate-900 bg-white px-4 py-2.5 text-[13px] leading-5 text-slate-900"
             >
               <span>{toast.message}</span>
               <button
                 type="button"
                 onClick={() => dismiss(toast.id)}
-                className="rounded-[4px] border border-slate-200 px-2 py-0.5 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                className="rounded-[4px] border border-slate-200 px-2 py-0.5 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800"
               >
                 Dismiss
               </button>

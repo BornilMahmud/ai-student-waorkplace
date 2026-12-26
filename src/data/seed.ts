@@ -259,11 +259,28 @@ export const SEED_REQUESTS: AlignmentRequest[] = [
     skillIds: ['sk-rag', 'sk-agent-safe'],
     status: 'AI Suggested',
     priority: 'High',
-    createdBy: 'Program Lead (User)',
+    createdBy: 'Maya Patel',
     createdAt: '2026-04-01T09:10:00Z',
     updatedAt: '2026-04-02T11:20:00Z',
+    dueDate: '2026-05-15',
     description:
       'Add two applied weeks covering retrieval metrics, citation grounding, and prompt injection test suites inside AI-401 capstone.',
+    comments: [
+      {
+        id: 'cmt-101-1',
+        timestamp: '2026-04-02T14:05:00Z',
+        author: 'Maya Patel',
+        role: 'User',
+        text: 'Confirmed benchmark documents can reuse the public DOC-01..DOC-06 set for evaluation labs.',
+      },
+      {
+        id: 'cmt-101-2',
+        timestamp: '2026-04-03T09:18:00Z',
+        author: 'David Chen',
+        role: 'Provider',
+        text: 'Looks feasible within existing lab hours. Please confirm before we schedule sandbox allocation.',
+      },
+    ],
     aiSuggestion: {
       summary:
         'Insert a 2-week RAG evaluation sprint and a red-team safety rubric into AI-401 to close the top two regional skill gaps.',
@@ -285,7 +302,7 @@ export const SEED_REQUESTS: AlignmentRequest[] = [
       {
         id: 'ev-101-1',
         timestamp: '2026-04-01T09:10:00Z',
-        actor: 'User',
+        actor: 'Maya Patel',
         role: 'User',
         status: 'Draft',
         note: 'Created alignment request for AI-401 RAG and safety gaps.',
@@ -307,11 +324,21 @@ export const SEED_REQUESTS: AlignmentRequest[] = [
     skillIds: ['sk-mlops', 'sk-cloud-iam'],
     status: 'User Confirmed',
     priority: 'High',
-    createdBy: 'Program Lead (User)',
+    createdBy: 'Omar Hassan',
     createdAt: '2026-03-28T10:00:00Z',
     updatedAt: '2026-04-03T15:05:00Z',
+    dueDate: '2026-05-08',
     description:
       'Introduce containerized model serving, canary rollouts, and least-privilege workload identities in CL-420.',
+    comments: [
+      {
+        id: 'cmt-102-1',
+        timestamp: '2026-04-03T16:12:00Z',
+        author: 'Sarah Brooks',
+        role: 'Provider',
+        text: 'Reviewing cluster quota and IAM sandbox templates with platform team.',
+      },
+    ],
     aiSuggestion: {
       summary:
         'Convert two lecture units into hands-on Kubernetes deployment and IAM workload identity labs.',
@@ -332,7 +359,7 @@ export const SEED_REQUESTS: AlignmentRequest[] = [
       {
         id: 'ev-102-1',
         timestamp: '2026-03-28T10:00:00Z',
-        actor: 'User',
+        actor: 'Omar Hassan',
         role: 'User',
         status: 'Draft',
         note: 'Submitted MLOps deployment gap request.',
@@ -348,7 +375,7 @@ export const SEED_REQUESTS: AlignmentRequest[] = [
       {
         id: 'ev-102-3',
         timestamp: '2026-04-03T15:05:00Z',
-        actor: 'User',
+        actor: 'Omar Hassan',
         role: 'User',
         status: 'User Confirmed',
         note: 'Confirmed scope with faculty chair; ready for provider review.',
@@ -362,16 +389,17 @@ export const SEED_REQUESTS: AlignmentRequest[] = [
     skillIds: ['sk-agent-safe', 'sk-data-gov'],
     status: 'Draft',
     priority: 'Medium',
-    createdBy: 'Program Lead (User)',
+    createdBy: 'Elena Alvarez',
     createdAt: '2026-04-04T08:40:00Z',
     updatedAt: '2026-04-04T08:40:00Z',
+    dueDate: '2026-06-01',
     description:
       'Require human-in-the-loop approval checkpoints and data retention disclosures in HD-290 prototype reviews.',
     timeline: [
       {
         id: 'ev-103-1',
         timestamp: '2026-04-04T08:40:00Z',
-        actor: 'User',
+        actor: 'Elena Alvarez',
         role: 'User',
         status: 'Draft',
         note: 'Initial draft created for Human-AI Product Design safety rubric.',
@@ -385,18 +413,28 @@ export const SEED_REQUESTS: AlignmentRequest[] = [
     skillIds: ['sk-threat', 'sk-cloud-iam'],
     status: 'Provider Accepted',
     priority: 'High',
-    createdBy: 'Program Lead (User)',
+    createdBy: 'Priya Nair',
     createdAt: '2026-03-10T11:00:00Z',
     updatedAt: '2026-03-19T14:30:00Z',
+    dueDate: '2026-04-30',
     description:
       'Integrate STRIDE and cloud IAM misconfiguration exercises across CY-310 core labs.',
+    comments: [
+      {
+        id: 'cmt-104-1',
+        timestamp: '2026-03-20T10:00:00Z',
+        author: 'Thomas Reed',
+        role: 'Admin',
+        text: 'Syllabus change registered for Fall 2026 accreditation packet.',
+      },
+    ],
     providerNote:
       'Accepted. Lab sandbox accounts and threat modeling templates are provisioned for Fall 2026.',
     timeline: [
       {
         id: 'ev-104-1',
         timestamp: '2026-03-10T11:00:00Z',
-        actor: 'User',
+        actor: 'Priya Nair',
         role: 'User',
         status: 'Draft',
         note: 'Opened threat modeling enhancement request.',
@@ -412,7 +450,7 @@ export const SEED_REQUESTS: AlignmentRequest[] = [
       {
         id: 'ev-104-3',
         timestamp: '2026-03-14T16:10:00Z',
-        actor: 'User',
+        actor: 'Priya Nair',
         role: 'User',
         status: 'User Confirmed',
         note: 'User confirmed alignment with DOC-01 security baselines.',
@@ -420,7 +458,7 @@ export const SEED_REQUESTS: AlignmentRequest[] = [
       {
         id: 'ev-104-4',
         timestamp: '2026-03-19T14:30:00Z',
-        actor: 'Provider',
+        actor: 'David Chen',
         role: 'Provider',
         status: 'Provider Accepted',
         note: 'Accepted. Lab sandbox accounts and threat modeling templates are provisioned for Fall 2026.',
@@ -434,9 +472,10 @@ export const SEED_REQUESTS: AlignmentRequest[] = [
     skillIds: ['sk-sql', 'sk-py-pipe', 'sk-data-gov'],
     status: 'Completed',
     priority: 'Medium',
-    createdBy: 'Program Lead (User)',
+    createdBy: 'Hannah Kim',
     createdAt: '2026-02-05T13:20:00Z',
     updatedAt: '2026-03-01T17:00:00Z',
+    dueDate: '2026-03-01',
     description:
       'Upgrade DS-305 capstone dataset pipeline to include automated schema checks and lineage docs.',
     providerNote: 'Completed rollout and published updated syllabus PDF.',
@@ -444,7 +483,7 @@ export const SEED_REQUESTS: AlignmentRequest[] = [
       {
         id: 'ev-105-1',
         timestamp: '2026-02-05T13:20:00Z',
-        actor: 'User',
+        actor: 'Hannah Kim',
         role: 'User',
         status: 'Draft',
         note: 'Created DS-305 warehouse update request.',
@@ -460,7 +499,7 @@ export const SEED_REQUESTS: AlignmentRequest[] = [
       {
         id: 'ev-105-3',
         timestamp: '2026-02-11T14:00:00Z',
-        actor: 'User',
+        actor: 'Hannah Kim',
         role: 'User',
         status: 'User Confirmed',
         note: 'Confirmed with department advisor.',
@@ -468,7 +507,7 @@ export const SEED_REQUESTS: AlignmentRequest[] = [
       {
         id: 'ev-105-4',
         timestamp: '2026-02-18T11:30:00Z',
-        actor: 'Provider',
+        actor: 'Sarah Brooks',
         role: 'Provider',
         status: 'Provider Accepted',
         note: 'Approved for immediate spring cohort rollout.',
@@ -476,7 +515,7 @@ export const SEED_REQUESTS: AlignmentRequest[] = [
       {
         id: 'ev-105-5',
         timestamp: '2026-03-01T17:00:00Z',
-        actor: 'Admin',
+        actor: 'Thomas Reed',
         role: 'Admin',
         status: 'Completed',
         note: 'Completed rollout and published updated syllabus.',
@@ -490,16 +529,17 @@ export const SEED_REQUESTS: AlignmentRequest[] = [
     skillIds: ['sk-edge', 'sk-pytorch'],
     status: 'User Confirmed',
     priority: 'Medium',
-    createdBy: 'Program Lead (User)',
+    createdBy: 'Maya Patel',
     createdAt: '2026-03-22T09:00:00Z',
     updatedAt: '2026-03-27T13:45:00Z',
+    dueDate: '2026-05-22',
     description:
       'Add INT8 quantization and latency profiling benchmarks for onboard vision models in RB-450.',
     timeline: [
       {
         id: 'ev-106-1',
         timestamp: '2026-03-22T09:00:00Z',
-        actor: 'User',
+        actor: 'Maya Patel',
         role: 'User',
         status: 'Draft',
         note: 'Drafted edge inference lab update.',
@@ -515,7 +555,7 @@ export const SEED_REQUESTS: AlignmentRequest[] = [
       {
         id: 'ev-106-3',
         timestamp: '2026-03-27T13:45:00Z',
-        actor: 'User',
+        actor: 'Maya Patel',
         role: 'User',
         status: 'User Confirmed',
         note: 'Hardware kits confirmed available; awaiting provider acceptance.',
@@ -529,18 +569,27 @@ export const SEED_REQUESTS: AlignmentRequest[] = [
     skillIds: ['sk-ab-test', 'sk-sql'],
     status: 'Provider Rejected',
     priority: 'Low',
-    createdBy: 'Program Lead (User)',
+    createdBy: 'Omar Hassan',
     createdAt: '2026-02-20T09:30:00Z',
     updatedAt: '2026-03-04T15:10:00Z',
     description:
       'Replace existing spreadsheet lab with a paid enterprise BI suite in DS-305.',
+    comments: [
+      {
+        id: 'cmt-107-1',
+        timestamp: '2026-03-05T11:15:00Z',
+        author: 'Omar Hassan',
+        role: 'User',
+        text: 'Will draft a follow-up request using DuckDB and open-source SQL notebooks.',
+      },
+    ],
     providerNote:
       'Rejected due to licensing cost outside academic budget. Resubmit with open-source SQL notebooks.',
     timeline: [
       {
         id: 'ev-107-1',
         timestamp: '2026-02-20T09:30:00Z',
-        actor: 'User',
+        actor: 'Omar Hassan',
         role: 'User',
         status: 'Draft',
         note: 'Proposed vendor BI migration.',
@@ -556,7 +605,7 @@ export const SEED_REQUESTS: AlignmentRequest[] = [
       {
         id: 'ev-107-3',
         timestamp: '2026-02-26T16:20:00Z',
-        actor: 'User',
+        actor: 'Omar Hassan',
         role: 'User',
         status: 'User Confirmed',
         note: 'Escalated to provider for formal budget decision.',
@@ -564,7 +613,7 @@ export const SEED_REQUESTS: AlignmentRequest[] = [
       {
         id: 'ev-107-4',
         timestamp: '2026-03-04T15:10:00Z',
-        actor: 'Provider',
+        actor: 'David Chen',
         role: 'Provider',
         status: 'Provider Rejected',
         note: 'Rejected due to licensing cost outside academic budget. Resubmit with open-source SQL notebooks.',
@@ -578,9 +627,10 @@ export const SEED_REQUESTS: AlignmentRequest[] = [
     skillIds: ['sk-ts-fs', 'sk-ab-test'],
     status: 'AI Suggested',
     priority: 'Low',
-    createdBy: 'Program Lead (User)',
+    createdBy: 'Elena Alvarez',
     createdAt: '2026-04-03T12:00:00Z',
     updatedAt: '2026-04-03T14:25:00Z',
+    dueDate: '2026-06-12',
     description:
       'Add one-week integration testing and experiment event schema validation for HD-290 prototypes.',
     aiSuggestion: {
@@ -603,7 +653,7 @@ export const SEED_REQUESTS: AlignmentRequest[] = [
       {
         id: 'ev-108-1',
         timestamp: '2026-04-03T12:00:00Z',
-        actor: 'User',
+        actor: 'Elena Alvarez',
         role: 'User',
         status: 'Draft',
         note: 'Created TypeScript testing sprint request.',
@@ -624,7 +674,7 @@ export const SEED_AUDIT_LOG: AuditEntry[] = [
   {
     id: 'aud-01',
     timestamp: '2026-02-05T13:20:00Z',
-    actor: 'User',
+    actor: 'Hannah Kim',
     role: 'User',
     action: 'REQUEST_CREATED',
     entityType: 'Request',
@@ -634,7 +684,7 @@ export const SEED_AUDIT_LOG: AuditEntry[] = [
   {
     id: 'aud-02',
     timestamp: '2026-03-01T17:00:00Z',
-    actor: 'Admin',
+    actor: 'Thomas Reed',
     role: 'Admin',
     action: 'STATUS_OVERRIDE',
     entityType: 'Request',
@@ -644,7 +694,7 @@ export const SEED_AUDIT_LOG: AuditEntry[] = [
   {
     id: 'aud-03',
     timestamp: '2026-03-04T15:10:00Z',
-    actor: 'Provider',
+    actor: 'David Chen',
     role: 'Provider',
     action: 'PROVIDER_REJECTED',
     entityType: 'Request',
@@ -654,7 +704,7 @@ export const SEED_AUDIT_LOG: AuditEntry[] = [
   {
     id: 'aud-04',
     timestamp: '2026-03-19T14:30:00Z',
-    actor: 'Provider',
+    actor: 'David Chen',
     role: 'Provider',
     action: 'PROVIDER_ACCEPTED',
     entityType: 'Request',
@@ -674,7 +724,7 @@ export const SEED_AUDIT_LOG: AuditEntry[] = [
   {
     id: 'aud-06',
     timestamp: '2026-04-03T15:05:00Z',
-    actor: 'User',
+    actor: 'Omar Hassan',
     role: 'User',
     action: 'REQUEST_CONFIRMED',
     entityType: 'Request',

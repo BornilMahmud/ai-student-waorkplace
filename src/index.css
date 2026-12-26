@@ -2,23 +2,91 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --md-surface: #F7F8FA;
+  --md-surface-low: #FFFFFF;
+  --md-surface-container: #F0F2F6;
+  --md-surface-high: #E7EAF0;
+  --md-on-surface: #1A1C1E;
+  --md-on-surface-variant: #5C6066;
+
+  --md-primary: #3A5BA0;
+  --md-on-primary: #FFFFFF;
+  --md-primary-container: #E1E8F8;
+  --md-on-primary-container: #1B3466;
+
+  --md-success: #246A52;
+  --md-success-container: #E0F1EA;
+  --md-on-success-container: #164937;
+
+  --md-warn: #8B5E16;
+  --md-warn-container: #F7ECD8;
+  --md-on-warn-container: #5E3F0B;
+
+  --md-danger: #9B3636;
+  --md-danger-container: #F8E3E3;
+  --md-on-danger-container: #661F1F;
+
+  --md-scrim: rgba(16, 18, 20, 0.42);
+  --ios-spring: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.dark {
+  --md-surface: #101214;
+  --md-surface-low: #191C20;
+  --md-surface-container: #22262C;
+  --md-surface-high: #2C313A;
+  --md-on-surface: #E6E8EC;
+  --md-on-surface-variant: #9AA0A8;
+
+  --md-primary: #A9C7FF;
+  --md-on-primary: #0F2752;
+  --md-primary-container: #223559;
+  --md-on-primary-container: #D8E5FF;
+
+  --md-success: #7FC8AC;
+  --md-success-container: #1A332A;
+  --md-on-success-container: #BBE7D5;
+
+  --md-warn: #E5BC74;
+  --md-warn-container: #382B14;
+  --md-on-warn-container: #F5DEB0;
+
+  --md-danger: #F09999;
+  --md-danger-container: #3D1F1F;
+  --md-on-danger-container: #FBD3D3;
+
+  --md-scrim: rgba(0, 0, 0, 0.62);
+}
+
 @layer base {
   html,
   body {
-    background-color: #f8fafc;
-    color: #0f172a;
-    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    font-size: 14px;
-    line-height: 20px;
+    background-color: var(--md-surface);
+    color: var(--md-on-surface);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 15px;
+    line-height: 22px;
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
   }
 
   * {
-    border-color: #e2e8f0;
+    box-shadow: none;
+    border-width: 0;
   }
 
   a {
     color: inherit;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    -webkit-tap-highlight-color: transparent;
   }
 
   button:focus-visible,
@@ -26,11 +94,130 @@
   input:focus-visible,
   select:focus-visible,
   textarea:focus-visible {
-    outline: 2px solid #4f46e5;
+    outline: 2px solid var(--md-primary);
     outline-offset: 2px;
+  }
+
+  input,
+  select,
+  textarea {
+    background-color: var(--md-surface-container);
+    color: var(--md-on-surface);
+    border-radius: 14px;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--md-on-surface-variant);
   }
 
   table {
     border-collapse: collapse;
+  }
+}
+
+@layer utilities {
+  .pb-safe {
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
+  .pt-safe {
+    padding-top: max(12px, env(safe-area-inset-top));
+  }
+
+  .ios-press {
+    transition: transform 150ms var(--ios-spring), background-color 150ms ease, opacity 150ms ease;
+    will-change: transform;
+  }
+
+  .ios-press:active:not(:disabled) {
+    transform: scale(0.975);
+  }
+
+  .ios-page-enter {
+    animation: iosPageEnter 300ms var(--ios-spring) both;
+  }
+
+  .ios-sheet-enter {
+    animation: iosSheetEnter 320ms var(--ios-spring) both;
+  }
+
+  .ios-popover-enter {
+    animation: iosPopoverEnter 200ms var(--ios-spring) both;
+    transform-origin: top left;
+  }
+
+  .ios-scrim-enter {
+    animation: iosScrimEnter 220ms ease-out both;
+  }
+
+  .ios-toast-enter {
+    animation: iosToastEnter 260ms var(--ios-spring) both;
+  }
+}
+
+@keyframes iosPageEnter {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes iosSheetEnter {
+  from {
+    opacity: 0.4;
+    transform: translateY(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes iosPopoverEnter {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes iosScrimEnter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes iosToastEnter {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ios-press,
+  .ios-page-enter,
+  .ios-sheet-enter,
+  .ios-popover-enter,
+  .ios-scrim-enter,
+  .ios-toast-enter {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
   }
 }

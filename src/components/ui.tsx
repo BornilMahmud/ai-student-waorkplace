@@ -1,5 +1,35 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
-import { NavLink } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
+
+export interface BreadcrumbItem {
+  label: string;
+  to?: string;
+}
+
+export function Breadcrumb({ items }: { items: BreadcrumbItem[] }) {
+  return (
+    <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-xs text-slate-600">
+      {items.map((item, idx) => {
+        const isLast = idx === items.length - 1;
+        return (
+          <span key={`${item.label}-${idx}`} className="inline-flex items-center gap-1.5">
+            {idx > 0 ? <span className="text-slate-400">/</span> : null}
+            {item.to && !isLast ? (
+              <Link
+                to={item.to}
+                className="underline-offset-2 hover:text-blue-900 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800"
+              >
+                {item.label}
+              </Link>
+            ) : (
+              <span className={isLast ? 'font-medium text-slate-900' : ''}>{item.label}</span>
+            )}
+          </span>
+        );
+      })}
+    </nav>
+  );
+}
 
 export interface PageHeaderProps {
   title: string;
@@ -9,9 +39,9 @@ export interface PageHeaderProps {
 
 export function PageHeader({ title, action, badge }: PageHeaderProps) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
+    <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-3">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-[24px] leading-8 font-semibold tracking-tight text-slate-900">
+        <h1 className="text-[22px] leading-7 font-semibold tracking-tight text-slate-900">
           {title}
         </h1>
         {badge}
@@ -32,16 +62,16 @@ export interface TabsProps {
 
 export function Tabs({ items }: TabsProps) {
   return (
-    <nav aria-label="Section navigation" className="flex flex-wrap gap-6 border-b border-slate-200">
+    <nav aria-label="Section navigation" className="flex flex-wrap gap-5 border-b border-slate-200">
       {items.map((item) => (
         <NavLink
           key={item.to}
           to={item.to}
           end
           className={({ isActive }) =>
-            `whitespace-nowrap border-b-2 pb-2.5 text-[14px] leading-5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
+            `whitespace-nowrap border-b-2 pb-2 text-[14px] leading-5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800 ${
               isActive
-                ? 'border-indigo-600 font-semibold text-indigo-700'
+                ? 'border-blue-800 font-semibold text-blue-900'
                 : 'border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-900'
             }`
           }
@@ -64,10 +94,10 @@ export function Button({
   ...props
 }: ButtonProps) {
   const base =
-    'inline-flex items-center justify-center rounded-[6px] border px-4 py-2 text-[14px] leading-5 font-medium whitespace-nowrap transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-50';
+    'inline-flex items-center justify-center rounded-[4px] border px-3.5 py-1.5 text-[13px] leading-5 font-medium whitespace-nowrap transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800 disabled:cursor-not-allowed disabled:opacity-50';
   const styles =
     variant === 'primary'
-      ? 'border-indigo-600 bg-indigo-600 text-white hover:bg-indigo-700 hover:border-indigo-700'
+      ? 'border-blue-800 bg-blue-800 text-white hover:border-blue-900 hover:bg-blue-900'
       : 'border-slate-200 bg-white text-slate-900 hover:border-slate-300 hover:bg-slate-50';
 
   return (
@@ -81,8 +111,8 @@ export function Button({
 
 export function TableWrapper({ children }: { children: ReactNode }) {
   return (
-    <div className="overflow-x-auto rounded-[6px] border border-slate-200 bg-white shadow-sm">
-      <table className="w-full border-collapse text-left text-[14px] leading-5">
+    <div className="overflow-x-auto rounded-[4px] border border-slate-200 bg-white">
+      <table className="w-full border-collapse text-left text-[13px] leading-5">
         {children}
       </table>
     </div>
@@ -98,7 +128,7 @@ export function TableTh({ align = 'left', children }: TableThProps) {
   return (
     <th
       scope="col"
-      className={`border-b border-slate-200 bg-slate-50 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-600 whitespace-nowrap ${
+      className={`border-b border-slate-200 bg-slate-50 px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-slate-600 whitespace-nowrap ${
         align === 'right' ? 'text-right' : 'text-left'
       }`}
     >
@@ -122,7 +152,7 @@ export function TableTd({
 }: TableTdProps) {
   return (
     <td
-      className={`border-t border-slate-200 px-4 py-3 text-[14px] leading-5 text-slate-900 ${
+      className={`border-t border-slate-200 px-3 py-2 text-[13px] leading-5 text-slate-900 ${
         align === 'right' ? 'text-right tabular-nums' : 'text-left'
       } ${mono ? 'font-mono text-xs' : ''} ${nowrap ? 'whitespace-nowrap' : ''}`.trim()}
     >
@@ -133,16 +163,16 @@ export function TableTd({
 
 const STATUS_BADGE_MAP: Record<string, string> = {
   Draft: 'bg-slate-100 text-slate-700 border-slate-300',
-  'AI Suggested': 'bg-violet-50 text-violet-700 border-violet-200',
-  'User Confirmed': 'bg-blue-50 text-blue-700 border-blue-200',
-  'Provider Accepted': 'bg-teal-50 text-teal-700 border-teal-200',
-  'Provider Rejected': 'bg-red-50 text-red-700 border-red-200',
-  Completed: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  Placed: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  'In Process': 'bg-blue-50 text-blue-700 border-blue-200',
+  'AI Suggested': 'bg-blue-50 text-blue-800 border-blue-200',
+  'User Confirmed': 'bg-blue-50 text-blue-900 border-blue-300',
+  'Provider Accepted': 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  'Provider Rejected': 'bg-red-50 text-red-800 border-red-200',
+  Completed: 'bg-emerald-50 text-emerald-800 border-emerald-300',
+  Placed: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  'In Process': 'bg-blue-50 text-blue-800 border-blue-200',
   Continuing: 'bg-slate-100 text-slate-700 border-slate-300',
-  live: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  'Offline estimate': 'bg-amber-50 text-amber-700 border-amber-200',
+  live: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  'Offline estimate': 'bg-amber-50 text-amber-800 border-amber-200',
 };
 
 export function StatusBadge({ children }: { children: ReactNode }) {
@@ -168,9 +198,9 @@ export function getGapLevel(gap: number): GapLevel {
 }
 
 const GAP_BADGE_MAP: Record<GapLevel, string> = {
-  High: 'bg-red-50 text-red-700 border-red-200',
-  Medium: 'bg-amber-50 text-amber-700 border-amber-200',
-  Low: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  High: 'bg-red-50 text-red-800 border-red-200',
+  Medium: 'bg-amber-50 text-amber-800 border-amber-200',
+  Low: 'bg-emerald-50 text-emerald-800 border-emerald-200',
 };
 
 export function GapBadge({ gap }: { gap: number }) {
@@ -193,10 +223,10 @@ export interface FieldProps {
 
 export function Field({ label, htmlFor, error, children }: FieldProps) {
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-1">
       <label
         htmlFor={htmlFor}
-        className="text-[14px] leading-5 font-medium text-slate-900"
+        className="text-[13px] leading-5 font-medium text-slate-900"
       >
         {label}
       </label>
@@ -210,15 +240,14 @@ export function Field({ label, htmlFor, error, children }: FieldProps) {
   );
 }
 
-export type StatBoxAccent = 'indigo' | 'violet' | 'teal' | 'blue' | 'amber' | 'emerald';
+export type StatBoxAccent = 'blue' | 'slate' | 'emerald' | 'amber' | 'red';
 
 const STAT_ACCENT_MAP: Record<StatBoxAccent, string> = {
-  indigo: 'border-t-indigo-600',
-  violet: 'border-t-violet-600',
-  teal: 'border-t-teal-600',
-  blue: 'border-t-blue-600',
-  amber: 'border-t-amber-500',
-  emerald: 'border-t-emerald-600',
+  blue: 'border-t-2 border-t-blue-800',
+  slate: 'border-t-2 border-t-slate-400',
+  emerald: 'border-t-2 border-t-emerald-700',
+  amber: 'border-t-2 border-t-amber-600',
+  red: 'border-t-2 border-t-red-700',
 };
 
 export interface StatBoxProps {
@@ -227,15 +256,17 @@ export interface StatBoxProps {
   accent?: StatBoxAccent;
 }
 
-export function StatBox({ label, value, accent = 'indigo' }: StatBoxProps) {
+export function StatBox({ label, value, accent }: StatBoxProps) {
   return (
     <div
-      className={`rounded-[6px] border border-slate-200 border-t-4 ${STAT_ACCENT_MAP[accent]} bg-white p-6 shadow-sm`}
+      className={`rounded-[4px] border border-slate-200 bg-white px-4 py-3 ${
+        accent ? STAT_ACCENT_MAP[accent] : ''
+      }`.trim()}
     >
-      <div className="text-xs font-medium uppercase tracking-wide text-slate-500">
+      <div className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
         {label}
       </div>
-      <div className="mt-2 text-[24px] leading-8 font-semibold tabular-nums text-slate-900">
+      <div className="mt-1 text-[22px] leading-7 font-semibold tabular-nums text-slate-900">
         {value}
       </div>
     </div>
@@ -244,7 +275,7 @@ export function StatBox({ label, value, accent = 'indigo' }: StatBoxProps) {
 
 export function EmptyState({ message }: { message: string }) {
   return (
-    <div className="rounded-[6px] border border-slate-200 bg-white p-6 text-center text-[14px] leading-5 text-slate-600 shadow-sm">
+    <div className="rounded-[4px] border border-slate-200 bg-white p-5 text-center text-[13px] leading-5 text-slate-600">
       {message}
     </div>
   );

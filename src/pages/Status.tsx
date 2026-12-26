@@ -46,7 +46,7 @@ export default function Status() {
   }, [checkHealth]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
         title="Status"
         action={
@@ -59,7 +59,7 @@ export default function Status() {
       {error && (
         <div
           role="alert"
-          className="rounded-[6px] border border-red-200 bg-red-50 px-4 py-3 text-[14px] leading-5 text-red-700"
+          className="rounded-[4px] border border-red-200 bg-red-50 px-3 py-2 text-[13px] leading-5 text-red-800"
         >
           {error}
         </div>

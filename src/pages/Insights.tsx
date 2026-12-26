@@ -1,4 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import SectionTabs from '../components/SectionTabs';
 import { useToast } from '../components/Toast';
 import TraceTable from '../components/TraceTable';
@@ -21,7 +22,7 @@ const AI_TABS = [
 ];
 
 const CONTROL_CLASS =
-  'w-full rounded-[6px] border border-slate-200 bg-white px-3 py-2 text-[14px] leading-5 text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600';
+  'w-full rounded-[4px] border border-slate-200 bg-white px-2.5 py-1.5 text-[13px] leading-5 text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800';
 
 export default function Insights() {
   const programs = useMemo(() => getPrograms(), []);
@@ -32,6 +33,11 @@ export default function Insights() {
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
   const [result, setResult] = useState<InsightsResponse | null>(null);
+
+  const topSkillId = useMemo(() => {
+    const sorted = [...skills].sort((a, b) => b.priorityScore - a.priorityScore);
+    return sorted[0]?.id ?? '';
+  }, [skills]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -80,7 +86,7 @@ export default function Insights() {
 
       <form
         onSubmit={handleSubmit}
-        className="space-y-4 rounded-[6px] border border-slate-200 bg-white p-6 shadow-sm"
+        className="space-y-4 rounded-[4px] border border-slate-200 bg-white p-4"
       >
         <Field label="Focus" htmlFor="insights-focus" error={error || undefined}>
           <select
@@ -95,7 +101,7 @@ export default function Insights() {
           </select>
         </Field>
 
-        <div className="pt-2">
+        <div className="pt-1">
           <Button type="submit" variant="primary" disabled={loading}>
             {loading ? 'Running...' : 'Generate Insights'}
           </Button>
@@ -103,48 +109,78 @@ export default function Insights() {
       </form>
 
       {result && (
-        <div className="space-y-8">
-          <section className="rounded-[6px] border border-slate-200 bg-white p-6 text-[14px] leading-5 text-slate-900 shadow-sm">
-            {result.summary}
+        <div className="space-y-6">
+          <section className="space-y-2 rounded-[4px] border border-slate-200 bg-white p-4">
+            <StatusBadge>{result.mode}</StatusBadge>
+            <p className="text-[13px] leading-5 text-slate-900">{result.summary}</p>
           </section>
 
-          <section className="space-y-4">
-            <h2 className="text-[16px] leading-6 font-semibold text-slate-900">Findings</h2>
+          <section className="space-y-3">
+            <h2 className="text-[15px] leading-6 font-semibold text-slate-900">Findings</h2>
             <TableWrapper>
               <thead>
                 <tr>
                   <TableTh>Area</TableTh>
                   <TableTh align="right">Metric</TableTh>
                   <TableTh>Detail</TableTh>
+                  <TableTh>Source</TableTh>
+                  <TableTh align="right">Action</TableTh>
                 </tr>
               </thead>
               <tbody>
-                {result.findings.map((f, idx) => (
-                  <tr key={`${f.area}-${idx}`} className="hover:bg-slate-50">
-                    <TableTd nowrap>{f.area}</TableTd>
-                    <TableTd align="right" mono nowrap>
-                      {f.metric}
-                    </TableTd>
-                    <TableTd>{f.detail}</TableTd>
-                  </tr>
-                ))}
+                {result.findings.map((f, idx) => {
+                  const isSkillFinding = /skill|gap|priority/i.test(f.area);
+                  const createHref =
+                    isSkillFinding && topSkillId
+                      ? `/requests?skill=${encodeURIComponent(topSkillId)}`
+                      : '/requests';
+                  return (
+                    <tr key={`${f.area}-${idx}`} className="hover:bg-slate-50">
+                      <TableTd nowrap>{f.area}</TableTd>
+                      <TableTd align="right" mono nowrap>
+                        {f.metric}
+                      </TableTd>
+                      <TableTd>{f.detail}</TableTd>
+                      <TableTd nowrap>
+                        {f.link ? (
+                          <Link
+                            to={f.link}
+                            className="text-xs font-medium text-blue-800 underline underline-offset-2 hover:text-blue-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800"
+                          >
+                            {f.source ?? f.link}
+                          </Link>
+                        ) : (
+                          <span className="text-xs text-slate-600">{f.source ?? '—'}</span>
+                        )}
+                      </TableTd>
+                      <TableTd align="right" nowrap>
+                        <Link
+                          to={createHref}
+                          className="inline-flex items-center rounded-[4px] border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-900 hover:border-slate-300 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800"
+                        >
+                          Create request
+                        </Link>
+                      </TableTd>
+                    </tr>
+                  );
+                })}
               </tbody>
             </TableWrapper>
           </section>
 
-          <section className="space-y-4">
-            <h2 className="text-[16px] leading-6 font-semibold text-slate-900">
+          <section className="space-y-3">
+            <h2 className="text-[15px] leading-6 font-semibold text-slate-900">
               Recommendations
             </h2>
-            <ul className="list-disc space-y-2 rounded-[6px] border border-slate-200 bg-white py-4 pl-8 pr-6 text-[14px] leading-5 text-slate-900 shadow-sm">
+            <ul className="list-disc space-y-1.5 rounded-[4px] border border-slate-200 bg-white py-3 pl-7 pr-4 text-[13px] leading-5 text-slate-900">
               {result.recommendations.map((rec, idx) => (
                 <li key={idx}>{rec}</li>
               ))}
             </ul>
           </section>
 
-          <section className="space-y-4">
-            <h2 className="text-[16px] leading-6 font-semibold text-slate-900">Trace</h2>
+          <section className="space-y-3">
+            <h2 className="text-[15px] leading-6 font-semibold text-slate-900">Trace</h2>
             <TraceTable trace={result.trace} />
           </section>
         </div>

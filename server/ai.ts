@@ -175,12 +175,19 @@ async function callGeminiJson<T>(
 export async function runPlanner(input: {
   programName?: unknown;
   targetRole?: unknown;
+  targetSkill?: unknown;
+  weeklyHours?: unknown;
   focusNotes?: unknown;
   skills?: unknown;
 }): Promise<PlannerResponse> {
   const generatedAt = new Date().toISOString();
   const programName = asString(input.programName, 'Applied AI Engineering');
   const targetRole = asString(input.targetRole, 'AI Systems Engineer');
+  const targetSkill = asString(input.targetSkill, '');
+  const rawHours = Number(input.weeklyHours);
+  const weeklyHours =
+    Number.isFinite(rawHours) && rawHours > 0 ? Math.min(40, Math.round(rawHours)) : 6;
+  const totalHours = weeklyHours * 12;
   const focusNotes = asString(input.focusNotes, 'Close highest-priority skill gaps.');
   const skills = asArray<{ name?: unknown; gap?: unknown; priorityScore?: unknown }>(input.skills)
     .filter((s): s is { name: string; gap?: number; priorityScore?: number } =>
@@ -191,10 +198,14 @@ export async function runPlanner(input: {
     'Return strict JSON only with keys: overview (string), phases (array of { phase: string, focus: string, deliverables: string[], weeks: number }), skillsToAdd (string[]).',
     `Program: ${programName}`,
     `Target role: ${targetRole}`,
+    targetSkill ? `Primary target skill: ${targetSkill}` : '',
+    `Weekly study/build hours: ${weeklyHours} (${totalHours} total hours over 12 weeks)`,
     `Focus notes: ${focusNotes}`,
     `Context skills: ${JSON.stringify(skills)}`,
     'Produce 4 phases totaling exactly 12 weeks and 3-5 skillsToAdd.',
-  ].join('\n');
+  ]
+    .filter(Boolean)
+    .join('\n');
 
   const isValid = (
     data: unknown
@@ -242,7 +253,7 @@ export async function runPlanner(input: {
     .slice(0, 4)
     .map((s) => s.name);
 
-  const skillsToAdd =
+  const baseSkills =
     candidateSkills.length > 0
       ? candidateSkills
       : [
@@ -252,30 +263,34 @@ export async function runPlanner(input: {
           'PyTorch & Evaluation',
         ];
 
+  const skillsToAdd = targetSkill
+    ? [targetSkill, ...baseSkills.filter((s) => s.toLowerCase() !== targetSkill.toLowerCase())].slice(0, 4)
+    : baseSkills;
+
   return {
-    overview: `12-week roadmap for ${programName} targeting ${targetRole}. ${focusNotes}`,
+    overview: `12-week roadmap (${weeklyHours} hrs/wk, ${totalHours} total hrs) for ${programName} targeting ${targetRole}${targetSkill ? ` with focus on ${targetSkill}` : ''}. ${focusNotes}`,
     phases: [
       {
         phase: 'Weeks 1-2: Audit',
-        focus: 'Map current modules to target employer skills.',
+        focus: `Map current modules to ${targetSkill || 'target employer skills'} (${weeklyHours * 2} hrs).`,
         deliverables: ['Skill coverage matrix', 'Priority gap list'],
         weeks: 2,
       },
       {
         phase: 'Weeks 3-6: Core Labs',
-        focus: `Build applied modules for ${skillsToAdd.slice(0, 2).join(' and ')}.`,
+        focus: `Build applied modules for ${skillsToAdd.slice(0, 2).join(' and ')} (${weeklyHours * 4} hrs).`,
         deliverables: ['Updated syllabus units', 'Hands-on lab repositories', 'Grading rubrics'],
         weeks: 4,
       },
       {
         phase: 'Weeks 7-9: Safety & Ops',
-        focus: `Integrate ${skillsToAdd.slice(2).join(' and ') || 'evaluation and safety'}.`,
+        focus: `Integrate ${skillsToAdd.slice(2).join(' and ') || 'evaluation and safety'} (${weeklyHours * 3} hrs).`,
         deliverables: ['Evaluation harness', 'Deployment and IAM checklist'],
         weeks: 3,
       },
       {
         phase: 'Weeks 10-12: Pilot',
-        focus: 'Run pilot assessment and finalize provider review.',
+        focus: `Run pilot assessment and finalize provider review (${weeklyHours * 3} hrs).`,
         deliverables: ['Pilot skill-match report', 'Provider acceptance packet'],
         weeks: 3,
       },
@@ -286,7 +301,7 @@ export async function runPlanner(input: {
       {
         step: 'Load context',
         source: 'Seed data',
-        result: `${programName} / ${targetRole}`,
+        result: `${programName} / ${targetRole}${targetSkill ? ` / ${targetSkill}` : ''} (${weeklyHours}h/wk)`,
         durationMs: 2,
       },
       ...liveResult.trace,
@@ -477,17 +492,41 @@ export async function runInsights(input: {
   };
 
   const liveResult = await callGeminiJson(prompt, isValid);
+  const skillCount = skills.length || 12;
+  const outcomeCount = outcomes.length || 8;
   if ('data' in liveResult) {
+    const enrichedFindings = liveResult.data.findings.map((f) => {
+      const text = `${f.area} ${f.detail}`.toLowerCase();
+      if (/outcome|plac|hire|cohort|graduate/.test(text)) {
+        return {
+          ...f,
+          source: f.source || `Outcomes tracker (${outcomeCount} outcomes)`,
+          link: f.link || '/outcomes',
+        };
+      }
+      if (/request|sla|review|approval|reject|provider/.test(text)) {
+        return {
+          ...f,
+          source: f.source || 'Alignment requests',
+          link: f.link || '/requests',
+        };
+      }
+      return {
+        ...f,
+        source: f.source || `Skills matrix (${skillCount} skills)`,
+        link: f.link || '/skills',
+      };
+    });
     return {
       summary: liveResult.data.summary,
-      findings: liveResult.data.findings,
+      findings: enrichedFindings,
       recommendations: liveResult.data.recommendations,
       mode: 'live',
       trace: [
         {
           step: 'Aggregate metrics',
           source: 'Seed data',
-          result: `${programs.length || 6} programs, ${skills.length || 12} skills`,
+          result: `${programs.length || 6} programs, ${skillCount} skills`,
           durationMs: 2,
         },
         ...liveResult.trace,
@@ -533,21 +572,29 @@ export async function runInsights(input: {
         area: 'Top Priority Skill',
         metric: topSkill?.priorityScore != null ? `${topSkill.priorityScore}` : '1198',
         detail: `${topSkill?.name ?? 'RAG & LLM Orchestration'} ranks highest by gap, growth, and employer count.`,
+        source: `Skills matrix (${skillCount} skills)`,
+        link: '/skills',
       },
       {
         area: 'Placement Rate',
         metric: placementPct,
-        detail: `${placedCount} of ${outcomes.length || 8} outcomes marked Placed.`,
+        detail: `${placedCount} of ${outcomeCount} outcomes marked Placed.`,
+        source: `Outcomes tracker (${outcomeCount} outcomes)`,
+        link: '/outcomes',
       },
       {
         area: 'Median Months to Hire',
         metric: medianMonths,
         detail: 'Computed across Placed outcomes only.',
+        source: `Outcomes tracker (${outcomeCount} outcomes)`,
+        link: '/outcomes',
       },
       {
         area: 'Average Skill Match',
         metric: avgSkillMatch,
         detail: 'Weighted overlap across tracked graduate outcomes.',
+        source: `Outcomes tracker (${outcomeCount} outcomes)`,
+        link: '/outcomes',
       },
     ],
     recommendations: [

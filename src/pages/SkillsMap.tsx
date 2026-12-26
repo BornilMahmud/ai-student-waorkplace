@@ -33,7 +33,7 @@ const SKILLS_TABS = [
 const GAP_FILTERS: Array<'All' | GapLevel> = ['All', 'High', 'Medium', 'Low'];
 
 const CONTROL_CLASS =
-  'rounded-[6px] border border-slate-200 bg-white px-3 py-2 text-[14px] leading-5 text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600';
+  'rounded-[4px] border border-slate-200 bg-white px-3 py-1.5 text-[13px] leading-5 text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800';
 
 export default function SkillsMap() {
   const skills = useMemo(() => getSkills(), []);
@@ -148,10 +148,10 @@ export default function SkillsMap() {
   const sortMark = (key: SortKey) => (sortKey === key ? (sortAsc ? ' ↑' : ' ↓') : '');
 
   const sortBtnClass =
-    'uppercase tracking-wide focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 hover:text-slate-900';
+    'uppercase tracking-wide focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800 hover:text-slate-900';
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         title="Skills"
         action={
@@ -168,7 +168,7 @@ export default function SkillsMap() {
 
       <SectionTabs tabs={SKILLS_TABS} />
 
-      <div className="flex flex-wrap items-center gap-3 rounded-[6px] border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="flex flex-wrap items-center gap-3 rounded-[4px] border border-slate-200 bg-white p-3">
         <input
           type="search"
           aria-label="Search skills"
@@ -178,7 +178,7 @@ export default function SkillsMap() {
           className={`${CONTROL_CLASS} min-w-[200px] flex-1`}
         />
         <div className="flex items-center gap-2">
-          <label htmlFor="gap-filter" className="text-[14px] leading-5 font-medium text-slate-700">
+          <label htmlFor="gap-filter" className="text-[13px] leading-5 font-medium text-slate-700">
             Gap
           </label>
           <select
@@ -254,7 +254,14 @@ export default function SkillsMap() {
           <tbody>
             {rows.map((r) => (
               <tr key={r.id} className="hover:bg-slate-50">
-                <TableTd nowrap>{r.name}</TableTd>
+                <TableTd nowrap>
+                  <Link
+                    to={`/skills/${r.id}`}
+                    className="font-medium text-blue-900 underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800"
+                  >
+                    {r.name}
+                  </Link>
+                </TableTd>
                 <TableTd align="right" mono>
                   {r.demand}
                 </TableTd>
@@ -274,7 +281,7 @@ export default function SkillsMap() {
                         [r.id]: Number(e.target.value),
                       }))
                     }
-                    className="w-24 align-middle accent-indigo-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                    className="w-24 align-middle accent-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800"
                   />
                 </TableTd>
                 <TableTd align="right" mono>
@@ -302,9 +309,9 @@ export default function SkillsMap() {
                 <TableTd align="right" nowrap>
                   <Link
                     to={`/requests?skill=${encodeURIComponent(r.id)}`}
-                    className="inline-flex items-center justify-center rounded-[6px] border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-indigo-700 hover:border-indigo-300 hover:bg-indigo-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                    className="inline-flex items-center justify-center rounded-[4px] border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-blue-900 hover:border-blue-300 hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800"
                   >
-                    Create Request
+                    Create request
                   </Link>
                 </TableTd>
               </tr>

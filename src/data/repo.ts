@@ -1,12 +1,16 @@
 import type {
   AiSuggestion,
   AlignmentRequest,
+  AssistantResponse,
   AuditEntry,
+  ChatMessage,
   GraduateOutcome,
   KnowledgeDoc,
   Program,
+  RequestComment,
   RequestStatus,
   Role,
+  SavedPlan,
   Skill,
 } from '../types';
 import {
@@ -22,6 +26,9 @@ const STORAGE_KEYS = {
   role: 'zlt_role',
   requests: 'zlt_requests',
   audit: 'zlt_audit',
+  outcomes: 'zlt_outcomes',
+  plans: 'zlt_plans',
+  chat: 'zlt_chat',
 } as const;
 
 const VALID_ROLES: Role[] = ['User', 'Provider', 'Admin'];
@@ -126,7 +133,143 @@ export function getKnowledgeDocs(): KnowledgeDoc[] {
 }
 
 export function getOutcomes(): GraduateOutcome[] {
-  return clone(SEED_OUTCOMES);
+  return readArray<GraduateOutcome>(STORAGE_KEYS.outcomes, SEED_OUTCOMES);
+}
+
+export function addOutcome(input: Omit<GraduateOutcome, 'id'>): GraduateOutcome {
+  const role = getRole();
+  if (role !== 'Admin') {
+    throw new Error('Only the Admin role can add graduate outcomes.');
+  }
+  const outcomes = getOutcomes();
+  const created: GraduateOutcome = {
+    ...input,
+    id: nextId('out'),
+  };
+  writeJson(STORAGE_KEYS.outcomes, [created, ...outcomes]);
+  logAudit({
+    actor: 'Admin',
+    role: 'Admin',
+    action: 'OUTCOME_ADDED',
+    entityType: 'Outcome',
+    entityId: created.id,
+    summary: `Added outcome for ${created.programName} (${created.cohort}, ${created.status})`,
+  });
+  return created;
+}
+
+export function updateOutcome(
+  id: string,
+  patch: Partial<Omit<GraduateOutcome, 'id'>>
+): GraduateOutcome {
+  const role = getRole();
+  if (role !== 'Admin') {
+    throw new Error('Only the Admin role can update graduate outcomes.');
+  }
+  const outcomes = getOutcomes();
+  const idx = outcomes.findIndex((o) => o.id === id);
+  if (idx === -1) {
+    throw new Error(`Outcome not found: ${id}`);
+  }
+  const updated: GraduateOutcome = {
+    ...outcomes[idx],
+    ...patch,
+    id,
+  };
+  outcomes[idx] = updated;
+  writeJson(STORAGE_KEYS.outcomes, outcomes);
+  logAudit({
+    actor: 'Admin',
+    role: 'Admin',
+    action: 'OUTCOME_UPDATED',
+    entityType: 'Outcome',
+    entityId: id,
+    summary: `Updated outcome ${id} (${updated.status})`,
+  });
+  return updated;
+}
+
+export function getSavedPlans(): SavedPlan[] {
+  const plans = readArray<SavedPlan>(STORAGE_KEYS.plans, []);
+  return [...plans].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export function savePlan(input: Omit<SavedPlan, 'id' | 'createdAt'>): SavedPlan {
+  const role = getRole();
+  const plans = getSavedPlans();
+  const created: SavedPlan = {
+    ...clone(input),
+    id: nextId('plan'),
+    createdAt: new Date().toISOString(),
+  };
+  writeJson(STORAGE_KEYS.plans, [created, ...plans]);
+  logAudit({
+    actor: role,
+    role,
+    action: 'PLAN_SAVED',
+    entityType: 'Plan',
+    entityId: created.id,
+    summary: `Saved plan for ${created.programName}${created.targetSkill ? ` (${created.targetSkill})` : ''}`,
+  });
+  return created;
+}
+
+export function deleteSavedPlan(id: string): void {
+  const role = getRole();
+  const plans = getSavedPlans();
+  const target = plans.find((p) => p.id === id);
+  if (!target) return;
+  const remaining = plans.filter((p) => p.id !== id);
+  writeJson(STORAGE_KEYS.plans, remaining);
+  logAudit({
+    actor: role,
+    role,
+    action: 'PLAN_DELETED',
+    entityType: 'Plan',
+    entityId: id,
+    summary: `Deleted saved plan for ${target.programName}`,
+  });
+}
+
+export function getChatHistory(): ChatMessage[] {
+  return readArray<ChatMessage>(STORAGE_KEYS.chat, []);
+}
+
+export function appendChatMessage(
+  question: string,
+  response: AssistantResponse
+): ChatMessage {
+  const role = getRole();
+  const history = getChatHistory();
+  const msg: ChatMessage = {
+    id: nextId('chat'),
+    timestamp: new Date().toISOString(),
+    question: question.trim(),
+    response: clone(response),
+  };
+  writeJson(STORAGE_KEYS.chat, [...history, msg]);
+  logAudit({
+    actor: role,
+    role,
+    action: 'ASSISTANT_ASKED',
+    entityType: 'AI',
+    entityId: msg.id,
+    summary: `Asked assistant (${response.mode}): ${msg.question.slice(0, 80)}`,
+  });
+  return msg;
+}
+
+export function clearChatHistory(): void {
+  const role = getRole();
+  writeJson(STORAGE_KEYS.chat, []);
+  logAudit({
+    actor: role,
+    role,
+    action: 'CHAT_CLEARED',
+    entityType: 'AI',
+    entityId: 'assistant',
+    summary: 'Cleared assistant conversation history',
+  });
 }
 
 export function getRequests(): AlignmentRequest[] {
@@ -161,6 +304,7 @@ export function createRequest(input: {
   skillIds: string[];
   priority: 'High' | 'Medium' | 'Low';
   description: string;
+  dueDate?: string;
 }): AlignmentRequest {
   const role = getRole();
   const requests = getRequests();
@@ -184,6 +328,8 @@ export function createRequest(input: {
     createdAt: now,
     updatedAt: now,
     description,
+    ...(input.dueDate ? { dueDate: input.dueDate } : {}),
+    comments: [],
     timeline: [
       {
         id: nextId('ev'),
@@ -253,6 +399,116 @@ export function attachAiSuggestion(
     entityType: 'AI',
     entityId: id,
     summary: `Attached ${suggestion.mode} suggestion to ${id}`,
+  });
+  return updated;
+}
+
+export function updateAiSuggestion(
+  id: string,
+  summary: string,
+  recommendedChanges: string[]
+): AlignmentRequest {
+  const role = getRole();
+  if (role !== 'User') {
+    throw new Error('Only the User role can edit an AI suggestion.');
+  }
+  const requests = getRequests();
+  const idx = requests.findIndex((r) => r.id === id);
+  if (idx === -1) {
+    throw new Error(`Request not found: ${id}`);
+  }
+  const current = requests[idx];
+  if (current.status !== 'Draft' && current.status !== 'AI Suggested') {
+    throw new Error(
+      `Cannot edit AI suggestion when request status is ${current.status}. Only Draft or AI Suggested requests may be edited.`
+    );
+  }
+  const trimmedSummary = summary.trim();
+  const cleanedChanges = recommendedChanges.map((c) => c.trim()).filter(Boolean);
+  if (!trimmedSummary) {
+    throw new Error('Suggestion summary cannot be empty.');
+  }
+
+  const now = new Date().toISOString();
+  const nextSuggestion: AiSuggestion = current.aiSuggestion
+    ? {
+        ...current.aiSuggestion,
+        summary: trimmedSummary,
+        recommendedChanges: cleanedChanges,
+      }
+    : {
+        summary: trimmedSummary,
+        recommendedChanges: cleanedChanges,
+        targetSkills: [],
+        mode: 'Offline estimate',
+        trace: [],
+        generatedAt: now,
+      };
+
+  const updated: AlignmentRequest = {
+    ...current,
+    aiSuggestion: nextSuggestion,
+    updatedAt: now,
+    timeline: [
+      ...current.timeline,
+      {
+        id: nextId('ev'),
+        timestamp: now,
+        actor: 'User',
+        role: 'User',
+        status: current.status,
+        note: 'Edited AI suggestion text before confirmation.',
+      },
+    ],
+  };
+
+  requests[idx] = updated;
+  writeJson(STORAGE_KEYS.requests, requests);
+  logAudit({
+    actor: 'User',
+    role: 'User',
+    action: 'AI_SUGGESTION_EDITED',
+    entityType: 'AI',
+    entityId: id,
+    summary: `Edited AI suggestion on ${id} (${cleanedChanges.length} change items)`,
+  });
+  return updated;
+}
+
+export function addRequestComment(id: string, text: string): AlignmentRequest {
+  const role = getRole();
+  const trimmed = text.trim();
+  if (!trimmed) {
+    throw new Error('Comment text cannot be empty.');
+  }
+  const requests = getRequests();
+  const idx = requests.findIndex((r) => r.id === id);
+  if (idx === -1) {
+    throw new Error(`Request not found: ${id}`);
+  }
+  const current = requests[idx];
+  const now = new Date().toISOString();
+  const comment: RequestComment = {
+    id: nextId('cmt'),
+    timestamp: now,
+    author: role,
+    role,
+    text: trimmed,
+  };
+  const updated: AlignmentRequest = {
+    ...current,
+    comments: [...(current.comments ?? []), comment],
+    updatedAt: now,
+  };
+  requests[idx] = updated;
+  writeJson(STORAGE_KEYS.requests, requests);
+  logAudit({
+    actor: role,
+    role,
+    action: 'COMMENT_ADDED',
+    entityType: 'Request',
+    entityId: id,
+    summary: `Added comment on ${id}: ${trimmed.slice(0, 80)}`,
   });
   return updated;
 }
@@ -476,6 +732,8 @@ export function exportAllData(): string {
       knowledgeDocs: getKnowledgeDocs(),
       outcomes: getOutcomes(),
       requests: getRequests(),
+      savedPlans: getSavedPlans(),
+      chatHistory: getChatHistory(),
       auditLog: getAuditLog(),
     },
     null,
@@ -488,6 +746,9 @@ export function resetSeedData(): void {
     window.localStorage.setItem(STORAGE_KEYS.role, 'User');
     window.localStorage.setItem(STORAGE_KEYS.requests, JSON.stringify(SEED_REQUESTS));
     window.localStorage.setItem(STORAGE_KEYS.audit, JSON.stringify(SEED_AUDIT_LOG));
+    window.localStorage.setItem(STORAGE_KEYS.outcomes, JSON.stringify(SEED_OUTCOMES));
+    window.localStorage.setItem(STORAGE_KEYS.plans, JSON.stringify([]));
+    window.localStorage.setItem(STORAGE_KEYS.chat, JSON.stringify([]));
   }
   logAudit({
     actor: 'System',

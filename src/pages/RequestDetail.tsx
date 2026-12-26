@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useRole } from '../App';
 import TraceTable from '../components/TraceTable';
 import { useToast } from '../components/Toast';
 import {
+  Breadcrumb,
   Button,
   EmptyState,
   Field,
@@ -14,6 +15,7 @@ import {
   TableWrapper,
 } from '../components/ui';
 import {
+  addRequestComment,
   adminCompleteRequest,
   adminOverrideStatus,
   attachAiSuggestion,
@@ -22,6 +24,7 @@ import {
   getRequestById,
   getSkills,
   providerDecision,
+  updateAiSuggestion,
 } from '../data/repo';
 import type { AlignmentRequest, RequestStatus, SuggestResponse } from '../types';
 
@@ -50,7 +53,7 @@ const REJECTED_STEPS: Array<{ label: string; status: RequestStatus }> = [
 ];
 
 const INPUT_CLASS =
-  'w-full rounded-[6px] border border-slate-200 bg-white px-3 py-2 text-[14px] leading-5 text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600';
+  'w-full rounded-[4px] border border-slate-200 bg-white px-3 py-1.5 text-[13px] leading-5 text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800';
 
 export default function RequestDetail() {
   const { id } = useParams<{ id: string }>();
@@ -67,6 +70,15 @@ export default function RequestDetail() {
   const [providerNote, setProviderNote] = useState<string>('');
   const [overrideStatus, setOverrideStatus] = useState<RequestStatus>('Completed');
   const [overrideReason, setOverrideReason] = useState<string>('');
+  const [confirmingOverride, setConfirmingOverride] = useState<boolean>(false);
+
+  // Inline AI suggestion editing (User only)
+  const [editingSuggestion, setEditingSuggestion] = useState<boolean>(false);
+  const [draftSummary, setDraftSummary] = useState<string>('');
+  const [draftChanges, setDraftChanges] = useState<string>('');
+
+  // Comments
+  const [commentText, setCommentText] = useState<string>('');
 
   useEffect(() => {
     const sync = () => {
@@ -74,6 +86,8 @@ export default function RequestDetail() {
     };
     sync();
     setError('');
+    setEditingSuggestion(false);
+    setConfirmingOverride(false);
     window.addEventListener('zlt-data-change', sync);
     window.addEventListener('storage', sync);
     return () => {
@@ -84,31 +98,28 @@ export default function RequestDetail() {
 
   if (!request) {
     return (
-      <div className="space-y-6">
-        <PageHeader
-          title="Not Found"
-          action={
-            <Link
-              to="/requests"
-              className="inline-flex items-center justify-center rounded-[6px] border border-slate-200 bg-white px-4 py-2 text-[14px] leading-5 font-medium text-slate-900 hover:border-slate-300 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-            >
-              Back
-            </Link>
-          }
-        />
+      <div className="space-y-4">
+        <Breadcrumb items={[{ label: 'Requests', to: '/requests' }, { label: 'Not found' }]} />
+        <PageHeader title="Not found" />
         <EmptyState message="Request not found." />
       </div>
     );
   }
 
   const programName = programs.find((p) => p.id === request.programId)?.name ?? request.programId;
-  const skillNames = request.skillIds.map(
-    (sid) => skills.find((s) => s.id === sid)?.name ?? sid
-  );
+  const skillLinks = request.skillIds.map((sid) => ({
+    id: sid,
+    name: skills.find((s) => s.id === sid)?.name ?? sid,
+  }));
 
   const isRejected = request.status === 'Provider Rejected';
   const steps = isRejected ? REJECTED_STEPS : HAPPY_STEPS;
   const currentIndex = steps.findIndex((s) => s.status === request.status);
+  const comments = request.comments ?? [];
+  const canEditSuggestion =
+    role === 'User' &&
+    Boolean(request.aiSuggestion) &&
+    (request.status === 'Draft' || request.status === 'AI Suggested');
 
   const handleRunAi = async () => {
     setLoadingAi(true);
@@ -121,7 +132,7 @@ export default function RequestDetail() {
           title: request.title,
           description: request.description,
           programName,
-          skills: skillNames,
+          skills: skillLinks.map((s) => s.name),
           priority: request.priority,
         }),
       });
@@ -152,11 +163,35 @@ export default function RequestDetail() {
           typeof data.generatedAt === 'string' ? data.generatedAt : new Date().toISOString(),
       });
       setRequest(updated);
+      setEditingSuggestion(false);
       showToast(`AI suggestion attached (${data.mode}).`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Request failed.');
     } finally {
       setLoadingAi(false);
+    }
+  };
+
+  const startEditSuggestion = () => {
+    if (!request.aiSuggestion) return;
+    setDraftSummary(request.aiSuggestion.summary);
+    setDraftChanges(request.aiSuggestion.recommendedChanges.join('\n'));
+    setEditingSuggestion(true);
+  };
+
+  const saveEditSuggestion = () => {
+    setError('');
+    try {
+      const updated = updateAiSuggestion(
+        request.id,
+        draftSummary,
+        draftChanges.split('\n')
+      );
+      setRequest(updated);
+      setEditingSuggestion(false);
+      showToast('AI suggestion updated.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Update failed.');
     }
   };
 
@@ -197,6 +232,7 @@ export default function RequestDetail() {
     try {
       const updated = adminOverrideStatus(request.id, overrideStatus, overrideReason);
       setOverrideReason('');
+      setConfirmingOverride(false);
       setRequest(updated);
       showToast(`Status overridden to ${overrideStatus}.`);
     } catch (err) {
@@ -204,15 +240,32 @@ export default function RequestDetail() {
     }
   };
 
+  const handleAddComment = (e: FormEvent) => {
+    e.preventDefault();
+    setError('');
+    try {
+      const updated = addRequestComment(request.id, commentText);
+      setCommentText('');
+      setRequest(updated);
+      showToast('Comment posted.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Comment failed.');
+    }
+  };
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      <Breadcrumb
+        items={[{ label: 'Requests', to: '/requests' }, { label: request.id }]}
+      />
+
       <PageHeader
         title={request.id}
         badge={<StatusBadge>{request.status}</StatusBadge>}
         action={
           <Link
             to="/requests"
-            className="inline-flex items-center justify-center rounded-[6px] border border-slate-200 bg-white px-4 py-2 text-[14px] leading-5 font-medium text-slate-900 hover:border-slate-300 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+            className="inline-flex items-center justify-center rounded-[4px] border border-slate-200 bg-white px-3.5 py-1.5 text-[13px] leading-5 font-medium text-slate-900 hover:border-slate-300 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800"
           >
             Back
           </Link>
@@ -221,31 +274,31 @@ export default function RequestDetail() {
 
       <div
         aria-label="Request progress"
-        className="flex flex-wrap items-center gap-2 rounded-[6px] border border-slate-200 bg-white p-4 shadow-sm"
+        className="flex flex-wrap items-center gap-2 rounded-[4px] border border-slate-200 bg-white p-3"
       >
         {steps.map((step, idx) => {
           const isCurrent = idx === currentIndex;
           const isDone = currentIndex > idx;
           const isRejectedCurrent = isRejected && isCurrent;
           const boxClass = isRejectedCurrent
-            ? 'border-red-600 bg-red-600 text-white'
+            ? 'border-red-700 bg-red-700 text-white'
             : isCurrent
-              ? 'border-indigo-600 bg-indigo-600 text-white'
+              ? 'border-blue-800 bg-blue-800 text-white'
               : isDone
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
                 : 'border-slate-200 bg-slate-50 text-slate-500';
           return (
-            <div key={step.status} className="flex flex-1 min-w-[96px] items-center gap-2">
+            <div key={step.status} className="flex min-w-[92px] flex-1 items-center gap-2">
               <div
-                className={`w-full rounded-[4px] border px-3 py-1.5 text-center text-xs font-medium whitespace-nowrap ${boxClass}`}
+                className={`w-full rounded-[4px] border px-2.5 py-1 text-center text-xs font-medium whitespace-nowrap ${boxClass}`}
               >
                 {step.label}
               </div>
               {idx < steps.length - 1 ? (
                 <div
                   aria-hidden="true"
-                  className={`hidden h-0.5 w-4 shrink-0 sm:block ${
-                    isDone ? 'bg-emerald-500' : 'bg-slate-200'
+                  className={`hidden h-0.5 w-3 shrink-0 sm:block ${
+                    isDone ? 'bg-emerald-600' : 'bg-slate-200'
                   }`}
                 />
               ) : null}
@@ -254,10 +307,10 @@ export default function RequestDetail() {
         })}
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="space-y-6 lg:col-span-7">
-          <section className="space-y-4">
-            <h2 className="text-[16px] leading-6 font-semibold text-slate-900">Details</h2>
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <div className="space-y-5 lg:col-span-7">
+          <section className="space-y-2">
+            <h2 className="text-[15px] leading-6 font-semibold text-slate-900">Details</h2>
             <TableWrapper>
               <tbody>
                 <tr className="hover:bg-slate-50">
@@ -272,15 +325,42 @@ export default function RequestDetail() {
                 </tr>
                 <tr className="hover:bg-slate-50">
                   <TableTh>Program</TableTh>
-                  <TableTd>{programName}</TableTd>
+                  <TableTd>
+                    <Link
+                      to={`/programs/${request.programId}`}
+                      className="text-blue-900 underline-offset-2 hover:underline"
+                    >
+                      {programName}
+                    </Link>
+                  </TableTd>
                 </tr>
                 <tr className="hover:bg-slate-50">
                   <TableTh>Priority</TableTh>
                   <TableTd>{request.priority}</TableTd>
                 </tr>
                 <tr className="hover:bg-slate-50">
+                  <TableTh>Due date</TableTh>
+                  <TableTd mono>{request.dueDate ?? '-'}</TableTd>
+                </tr>
+                <tr className="hover:bg-slate-50">
                   <TableTh>Skills</TableTh>
-                  <TableTd>{skillNames.join(', ') || 'None'}</TableTd>
+                  <TableTd>
+                    {skillLinks.length === 0 ? (
+                      'None'
+                    ) : (
+                      <div className="flex flex-wrap gap-1.5">
+                        {skillLinks.map((s) => (
+                          <Link
+                            key={s.id}
+                            to={`/skills/${s.id}`}
+                            className="rounded-[4px] border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs text-blue-900 hover:border-blue-300"
+                          >
+                            {s.name}
+                          </Link>
+                        ))}
+                      </div>
+                    )}
+                  </TableTd>
                 </tr>
                 <tr className="hover:bg-slate-50">
                   <TableTh>Description</TableTh>
@@ -291,39 +371,123 @@ export default function RequestDetail() {
           </section>
 
           {request.aiSuggestion ? (
-            <section className="space-y-4">
+            <section className="space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-[16px] leading-6 font-semibold text-slate-900">
-                  AI Suggestion
+                <h2 className="text-[15px] leading-6 font-semibold text-slate-900">
+                  AI suggestion
                 </h2>
-                <StatusBadge>{request.aiSuggestion.mode}</StatusBadge>
+                <div className="flex items-center gap-2">
+                  <StatusBadge>{request.aiSuggestion.mode}</StatusBadge>
+                  {canEditSuggestion && !editingSuggestion ? (
+                    <Button variant="secondary" onClick={startEditSuggestion}>
+                      Edit
+                    </Button>
+                  ) : null}
+                </div>
               </div>
-              <div className="space-y-4 rounded-[6px] border border-slate-200 bg-white p-6 shadow-sm">
-                <p className="text-[14px] leading-5 text-slate-900">
-                  {request.aiSuggestion.summary}
-                </p>
-                <ul className="list-disc space-y-1 pl-5 text-[14px] leading-5 text-slate-700">
-                  {request.aiSuggestion.recommendedChanges.map((item, idx) => (
-                    <li key={idx}>{item}</li>
-                  ))}
-                </ul>
-              </div>
+
+              {editingSuggestion ? (
+                <div className="space-y-3 rounded-[4px] border border-slate-200 bg-white p-4">
+                  <Field label="Summary" htmlFor="edit-ai-summary">
+                    <textarea
+                      id="edit-ai-summary"
+                      rows={3}
+                      value={draftSummary}
+                      onChange={(e) => setDraftSummary(e.target.value)}
+                      className={INPUT_CLASS}
+                    />
+                  </Field>
+                  <Field label="Recommended changes (one per line)" htmlFor="edit-ai-changes">
+                    <textarea
+                      id="edit-ai-changes"
+                      rows={4}
+                      value={draftChanges}
+                      onChange={(e) => setDraftChanges(e.target.value)}
+                      className={INPUT_CLASS}
+                    />
+                  </Field>
+                  <div className="flex flex-wrap gap-2">
+                    <Button variant="primary" onClick={saveEditSuggestion}>
+                      Save changes
+                    </Button>
+                    <Button variant="secondary" onClick={() => setEditingSuggestion(false)}>
+                      Cancel
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-3 rounded-[4px] border border-slate-200 bg-white p-4">
+                  <p className="text-[13px] leading-5 text-slate-900">
+                    {request.aiSuggestion.summary}
+                  </p>
+                  <ul className="list-disc space-y-1 pl-5 text-[13px] leading-5 text-slate-700">
+                    {request.aiSuggestion.recommendedChanges.map((item, idx) => (
+                      <li key={idx}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
               <TraceTable trace={request.aiSuggestion.trace} />
             </section>
           ) : (
-            <section className="space-y-4">
-              <h2 className="text-[16px] leading-6 font-semibold text-slate-900">
-                AI Suggestion
+            <section className="space-y-2">
+              <h2 className="text-[15px] leading-6 font-semibold text-slate-900">
+                AI suggestion
               </h2>
               <EmptyState message="No AI suggestion yet." />
             </section>
           )}
+
+          <section className="space-y-3">
+            <h2 className="text-[15px] leading-6 font-semibold text-slate-900">
+              Comments ({comments.length})
+            </h2>
+
+            {comments.length === 0 ? (
+              <EmptyState message="No comments yet." />
+            ) : (
+              <div className="divide-y divide-slate-200 rounded-[4px] border border-slate-200 bg-white">
+                {comments.map((c) => (
+                  <div key={c.id} className="space-y-1 p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="font-medium text-slate-900">
+                        {c.author} ({c.role})
+                      </span>
+                      <span className="font-mono text-slate-500">
+                        {c.timestamp.replace('T', ' ').slice(0, 19)}
+                      </span>
+                    </div>
+                    <p className="text-[13px] leading-5 text-slate-700">{c.text}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <form
+              onSubmit={handleAddComment}
+              className="space-y-2 rounded-[4px] border border-slate-200 bg-white p-3"
+            >
+              <Field label="Add comment" htmlFor="comment-text">
+                <textarea
+                  id="comment-text"
+                  rows={2}
+                  value={commentText}
+                  onChange={(e) => setCommentText(e.target.value)}
+                  className={INPUT_CLASS}
+                />
+              </Field>
+              <Button type="submit" variant="secondary">
+                Post comment
+              </Button>
+            </form>
+          </section>
         </div>
 
-        <div className="space-y-6 lg:col-span-5">
-          <section className="space-y-4 rounded-[6px] border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="space-y-5 lg:col-span-5">
+          <section className="space-y-3 rounded-[4px] border border-slate-200 bg-white p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-[16px] leading-6 font-semibold text-slate-900">
+              <h2 className="text-[15px] leading-6 font-semibold text-slate-900">
                 Actions
               </h2>
               <StatusBadge>{role}</StatusBadge>
@@ -332,7 +496,7 @@ export default function RequestDetail() {
             {error && (
               <div
                 role="alert"
-                className="rounded-[6px] border border-red-200 bg-red-50 px-3 py-2 text-[14px] leading-5 text-red-700"
+                className="rounded-[4px] border border-red-200 bg-red-50 px-3 py-2 text-[13px] leading-5 text-red-800"
               >
                 {error}
               </div>
@@ -355,7 +519,7 @@ export default function RequestDetail() {
                   </Button>
                 )}
                 {request.status !== 'Draft' && request.status !== 'AI Suggested' && (
-                  <p className="text-[14px] leading-5 text-slate-600">
+                  <p className="text-[13px] leading-5 text-slate-600">
                     No actions available.
                   </p>
                 )}
@@ -363,7 +527,7 @@ export default function RequestDetail() {
             )}
 
             {role === 'Provider' && (
-              <div className="space-y-4">
+              <div className="space-y-3">
                 {request.status === 'User Confirmed' ? (
                   <>
                     <Field label="Note" htmlFor="provider-note">
@@ -391,7 +555,7 @@ export default function RequestDetail() {
                     </div>
                   </>
                 ) : (
-                  <p className="text-[14px] leading-5 text-slate-600">
+                  <p className="text-[13px] leading-5 text-slate-600">
                     No actions available.
                   </p>
                 )}
@@ -399,7 +563,7 @@ export default function RequestDetail() {
             )}
 
             {role === 'Admin' && (
-              <div className="space-y-4">
+              <div className="space-y-3">
                 {request.status === 'Provider Accepted' && (
                   <div>
                     <Button variant="primary" onClick={handleComplete}>
@@ -411,7 +575,10 @@ export default function RequestDetail() {
                   <select
                     id="override-status"
                     value={overrideStatus}
-                    onChange={(e) => setOverrideStatus(e.target.value as RequestStatus)}
+                    onChange={(e) => {
+                      setOverrideStatus(e.target.value as RequestStatus);
+                      setConfirmingOverride(false);
+                    }}
                     className={INPUT_CLASS}
                   >
                     {ALL_STATUSES.map((s) => (
@@ -430,20 +597,37 @@ export default function RequestDetail() {
                     className={INPUT_CLASS}
                   />
                 </Field>
-                <div>
-                  <Button
-                    variant={request.status === 'Provider Accepted' ? 'secondary' : 'primary'}
-                    onClick={handleOverride}
-                  >
-                    Override Status
-                  </Button>
-                </div>
+                {confirmingOverride ? (
+                  <div className="flex flex-wrap items-center gap-2 rounded-[4px] border border-slate-200 bg-slate-50 p-2.5">
+                    <span className="text-xs font-medium text-slate-700">
+                      Set to {overrideStatus}?
+                    </span>
+                    <Button variant="primary" onClick={handleOverride}>
+                      Confirm
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      onClick={() => setConfirmingOverride(false)}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                ) : (
+                  <div>
+                    <Button
+                      variant={request.status === 'Provider Accepted' ? 'secondary' : 'primary'}
+                      onClick={() => setConfirmingOverride(true)}
+                    >
+                      Override Status
+                    </Button>
+                  </div>
+                )}
               </div>
             )}
           </section>
 
-          <section className="space-y-4">
-            <h2 className="text-[16px] leading-6 font-semibold text-slate-900">Timeline</h2>
+          <section className="space-y-2">
+            <h2 className="text-[15px] leading-6 font-semibold text-slate-900">Timeline</h2>
             <TableWrapper>
               <thead>
                 <tr>

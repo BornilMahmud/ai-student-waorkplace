@@ -58,6 +58,14 @@ export interface AiSuggestion {
   generatedAt: string;
 }
 
+export interface RequestComment {
+  id: string;
+  timestamp: string;
+  author: string;
+  role: Role;
+  text: string;
+}
+
 export interface AlignmentRequest {
   id: string;
   title: string;
@@ -69,6 +77,8 @@ export interface AlignmentRequest {
   createdAt: string;
   updatedAt: string;
   description: string;
+  dueDate?: string;
+  comments?: RequestComment[];
   providerNote?: string;
   aiSuggestion?: AiSuggestion;
   timeline: TimelineEvent[];
@@ -100,7 +110,7 @@ export interface AuditEntry {
   actor: string;
   role: Role;
   action: string;
-  entityType: 'Request' | 'Role' | 'System' | 'AI';
+  entityType: 'Request' | 'Role' | 'System' | 'AI' | 'Outcome' | 'Plan';
   entityId: string;
   summary: string;
 }
@@ -133,11 +143,31 @@ export interface InsightsResponse {
     area: string;
     metric: string;
     detail: string;
+    source?: string;
+    link?: string;
   }[];
   recommendations: string[];
   mode: AiMode;
   trace: TraceStep[];
   generatedAt: string;
+}
+
+export interface SavedPlan {
+  id: string;
+  createdAt: string;
+  programId: string;
+  programName: string;
+  targetSkill: string;
+  weeklyHours: number;
+  mode: AiMode;
+  plan: PlannerResponse;
+}
+
+export interface ChatMessage {
+  id: string;
+  timestamp: string;
+  question: string;
+  response: AssistantResponse;
 }
 
 export interface SuggestResponse {

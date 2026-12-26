@@ -1,53 +1,96 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { getPrograms, getRequests, getSkills } from '../data/repo';
-import type { AlignmentRequest, RequestStatus } from '../types';
+import { useRole } from '../App';
 import {
+  getAuditLog,
+  getOutcomes,
+  getPrograms,
+  getRequests,
+  getSkills,
+} from '../data/repo';
+import type { AlignmentRequest, AuditEntry, GraduateOutcome } from '../types';
+import {
+  EmptyState,
   GapBadge,
   PageHeader,
   StatBox,
   StatusBadge,
+  TableTd,
+  TableTh,
+  TableWrapper,
   getGapLevel,
 } from '../components/ui';
 
-const STATUS_ORDER: RequestStatus[] = [
-  'Draft',
-  'AI Suggested',
-  'User Confirmed',
-  'Provider Accepted',
-  'Provider Rejected',
-  'Completed',
-];
-
-const STATUS_BAR_COLOR: Record<RequestStatus, string> = {
-  Draft: 'bg-slate-400',
-  'AI Suggested': 'bg-violet-500',
-  'User Confirmed': 'bg-blue-500',
-  'Provider Accepted': 'bg-teal-500',
-  'Provider Rejected': 'bg-red-500',
-  Completed: 'bg-emerald-500',
-};
-
 const GAP_BAR_COLOR = {
-  High: 'bg-red-500',
+  High: 'bg-red-600',
   Medium: 'bg-amber-500',
-  Low: 'bg-emerald-500',
+  Low: 'bg-emerald-600',
 } as const;
 
 export default function Home() {
+  const { role } = useRole();
   const programs = useMemo(() => getPrograms(), []);
   const skills = useMemo(() => getSkills(), []);
+
   const [requests, setRequests] = useState<AlignmentRequest[]>(() => getRequests());
+  const [outcomes, setOutcomes] = useState<GraduateOutcome[]>(() => getOutcomes());
+  const [auditLog, setAuditLog] = useState<AuditEntry[]>(() => getAuditLog());
 
   useEffect(() => {
-    const sync = () => setRequests(getRequests());
+    const sync = () => {
+      setRequests(getRequests());
+      setOutcomes(getOutcomes());
+      setAuditLog(getAuditLog());
+    };
     window.addEventListener('zlt-data-change', sync);
+    window.addEventListener('zlt-role-change', sync);
     window.addEventListener('storage', sync);
     return () => {
       window.removeEventListener('zlt-data-change', sync);
+      window.removeEventListener('zlt-role-change', sync);
       window.removeEventListener('storage', sync);
     };
   }, []);
+
+  const avgCoverage = useMemo(() => {
+    if (skills.length === 0) return 0;
+    const sum = skills.reduce((acc, s) => acc + s.coverage, 0);
+    return Math.round(sum / skills.length);
+  }, [skills]);
+
+  const openRequestsCount = useMemo(
+    () =>
+      requests.filter(
+        (r) => r.status !== 'Completed' && r.status !== 'Provider Rejected'
+      ).length,
+    [requests]
+  );
+
+  const placementRate = useMemo(() => {
+    if (outcomes.length === 0) return 0;
+    const placed = outcomes.filter((o) => o.status === 'Placed').length;
+    return Math.round((placed / outcomes.length) * 100);
+  }, [outcomes]);
+
+  const avgMonthsToHire = useMemo(() => {
+    const hired = outcomes.filter((o) => o.monthsToHire !== null);
+    if (hired.length === 0) return 0;
+    const sum = hired.reduce((acc, o) => acc + (o.monthsToHire ?? 0), 0);
+    return (sum / hired.length).toFixed(1);
+  }, [outcomes]);
+
+  const needsAction = useMemo(() => {
+    return requests.filter((r) => {
+      if (role === 'User') return r.status === 'Draft' || r.status === 'AI Suggested';
+      if (role === 'Provider') return r.status === 'User Confirmed';
+      return r.status === 'Provider Accepted';
+    });
+  }, [requests, role]);
+
+  const programById = useMemo(
+    () => new Map(programs.map((p) => [p.id, p.name])),
+    [programs]
+  );
 
   const topGaps = useMemo(
     () => [...skills].sort((a, b) => b.priorityScore - a.priorityScore).slice(0, 5),
@@ -59,46 +102,95 @@ export default function Home() {
     [topGaps]
   );
 
-  const statusCounts = useMemo(
-    () =>
-      STATUS_ORDER.map((status) => ({
-        status,
-        count: requests.filter((r) => r.status === status).length,
-      })),
-    [requests]
-  );
-
-  const maxCount = useMemo(
-    () => Math.max(1, ...statusCounts.map((row) => row.count)),
-    [statusCounts]
-  );
+  const recentAudit = useMemo(() => auditLog.slice(0, 5), [auditLog]);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <PageHeader
         title="Dashboard"
         action={
           <Link
             to="/requests"
-            className="inline-flex items-center justify-center whitespace-nowrap rounded-[6px] border border-indigo-600 bg-indigo-600 px-4 py-2 text-[14px] leading-5 font-medium text-white transition-colors hover:border-indigo-700 hover:bg-indigo-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+            className="inline-flex items-center justify-center whitespace-nowrap rounded-[4px] border border-blue-800 bg-blue-800 px-3.5 py-1.5 text-[13px] leading-5 font-medium text-white transition-colors hover:border-blue-900 hover:bg-blue-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800"
           >
-            New Request
+            New request
           </Link>
         }
       />
 
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <StatBox label="Programs" value={programs.length} accent="indigo" />
-        <StatBox label="Skills" value={skills.length} accent="violet" />
-        <StatBox label="Requests" value={requests.length} accent="teal" />
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatBox label="Average coverage" value={`${avgCoverage}%`} accent="blue" />
+        <StatBox label="Open requests" value={openRequestsCount} accent="amber" />
+        <StatBox label="Placement rate" value={`${placementRate}%`} accent="emerald" />
+        <StatBox label="Avg months to hire" value={avgMonthsToHire} accent="slate" />
       </section>
 
-      <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div className="rounded-[6px] border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="mb-4 text-[16px] leading-6 font-semibold text-slate-900">
-            Top 5 Skill Gaps
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-[15px] leading-6 font-semibold text-slate-900">
+            Needs your action
           </h2>
-          <div className="space-y-3">
+          <StatusBadge>{role}</StatusBadge>
+        </div>
+        {needsAction.length === 0 ? (
+          <EmptyState message="No requests waiting for this role." />
+        ) : (
+          <TableWrapper>
+            <thead>
+              <tr>
+                <TableTh>ID</TableTh>
+                <TableTh>Title</TableTh>
+                <TableTh>Program</TableTh>
+                <TableTh>Priority</TableTh>
+                <TableTh>Status</TableTh>
+                <TableTh>Due</TableTh>
+                <TableTh align="right">Action</TableTh>
+              </tr>
+            </thead>
+            <tbody>
+              {needsAction.map((r) => (
+                <tr key={r.id} className="hover:bg-slate-50">
+                  <TableTd mono nowrap>
+                    {r.id}
+                  </TableTd>
+                  <TableTd>{r.title}</TableTd>
+                  <TableTd nowrap>{programById.get(r.programId) ?? r.programId}</TableTd>
+                  <TableTd nowrap>{r.priority}</TableTd>
+                  <TableTd nowrap>
+                    <StatusBadge>{r.status}</StatusBadge>
+                  </TableTd>
+                  <TableTd mono nowrap>
+                    {r.dueDate ?? '-'}
+                  </TableTd>
+                  <TableTd align="right" nowrap>
+                    <Link
+                      to={`/requests/${r.id}`}
+                      className="inline-flex items-center justify-center rounded-[4px] border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-blue-900 hover:border-blue-300 hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800"
+                    >
+                      Open
+                    </Link>
+                  </TableTd>
+                </tr>
+              ))}
+            </tbody>
+          </TableWrapper>
+        )}
+      </section>
+
+      <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="rounded-[4px] border border-slate-200 bg-white p-4">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="text-[15px] leading-6 font-semibold text-slate-900">
+              Top 5 skill gaps
+            </h2>
+            <Link
+              to="/skills"
+              className="text-xs font-medium text-blue-900 underline-offset-2 hover:underline"
+            >
+              View all
+            </Link>
+          </div>
+          <div className="space-y-2.5">
             {topGaps.map((s) => {
               const level = getGapLevel(s.gap);
               const pct = Math.max(6, Math.round((s.priorityScore / maxPriority) * 100));
@@ -106,9 +198,9 @@ export default function Home() {
                 <Link
                   key={s.id}
                   to={`/skills?q=${encodeURIComponent(s.name)}`}
-                  className="block rounded-[6px] p-2 transition-colors hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                  className="block rounded-[4px] p-1.5 transition-colors hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800"
                 >
-                  <div className="mb-1.5 flex items-center justify-between gap-2 text-[14px] leading-5">
+                  <div className="mb-1 flex items-center justify-between gap-2 text-[13px] leading-5">
                     <span className="truncate font-medium text-slate-900">{s.name}</span>
                     <div className="flex shrink-0 items-center gap-2">
                       <GapBadge gap={s.gap} />
@@ -117,7 +209,7 @@ export default function Home() {
                       </span>
                     </div>
                   </div>
-                  <div className="h-2.5 w-full overflow-hidden rounded-[4px] bg-slate-100">
+                  <div className="h-2 w-full overflow-hidden rounded-[4px] bg-slate-100">
                     <div
                       className={`h-full rounded-[4px] ${GAP_BAR_COLOR[level]}`}
                       style={{ width: `${pct}%` }}
@@ -129,38 +221,38 @@ export default function Home() {
           </div>
         </div>
 
-        <div className="rounded-[6px] border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="mb-4 text-[16px] leading-6 font-semibold text-slate-900">
-            Request Status Counts
-          </h2>
-          <div className="space-y-3">
-            {statusCounts.map((row) => {
-              const pct =
-                row.count === 0 ? 0 : Math.max(6, Math.round((row.count / maxCount) * 100));
-              return (
-                <Link
-                  key={row.status}
-                  to={`/requests?status=${encodeURIComponent(row.status)}`}
-                  className="block rounded-[6px] p-2 transition-colors hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-                >
-                  <div className="mb-1.5 flex items-center justify-between gap-2 text-[14px] leading-5">
-                    <StatusBadge>{row.status}</StatusBadge>
-                    <span className="font-mono text-xs tabular-nums text-slate-700">
-                      {row.count}
-                    </span>
-                  </div>
-                  <div className="h-2.5 w-full overflow-hidden rounded-[4px] bg-slate-100">
-                    {pct > 0 ? (
-                      <div
-                        className={`h-full rounded-[4px] ${STATUS_BAR_COLOR[row.status]}`}
-                        style={{ width: `${pct}%` }}
-                      />
-                    ) : null}
-                  </div>
-                </Link>
-              );
-            })}
+        <div className="space-y-2.5 rounded-[4px] border border-slate-200 bg-white p-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-[15px] leading-6 font-semibold text-slate-900">
+              Recent activity
+            </h2>
+            <Link
+              to="/audit"
+              className="text-xs font-medium text-blue-900 underline-offset-2 hover:underline"
+            >
+              Audit log
+            </Link>
           </div>
+          <TableWrapper>
+            <thead>
+              <tr>
+                <TableTh>Actor</TableTh>
+                <TableTh>Action</TableTh>
+                <TableTh>Entity</TableTh>
+              </tr>
+            </thead>
+            <tbody>
+              {recentAudit.map((entry) => (
+                <tr key={entry.id} className="hover:bg-slate-50">
+                  <TableTd nowrap>{entry.actor}</TableTd>
+                  <TableTd mono nowrap>
+                    {entry.action}
+                  </TableTd>
+                  <TableTd>{entry.summary}</TableTd>
+                </tr>
+              ))}
+            </tbody>
+          </TableWrapper>
         </div>
       </section>
     </div>

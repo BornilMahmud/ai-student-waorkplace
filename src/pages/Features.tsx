@@ -16,7 +16,7 @@ const CLAIMS = [
 
 export default function Features() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader title="Features" />
 
       <TableWrapper>
@@ -38,7 +38,7 @@ export default function Features() {
               <TableTd nowrap>
                 <Link
                   to={row.route}
-                  className="font-mono text-xs text-indigo-700 underline underline-offset-2 hover:text-indigo-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                  className="font-mono text-xs text-blue-800 underline underline-offset-2 hover:text-blue-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800"
                 >
                   {row.route}
                 </Link>

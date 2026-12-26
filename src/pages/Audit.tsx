@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import SectionTabs from '../components/SectionTabs';
 import {
+  Button,
   EmptyState,
+  Field,
   PageHeader,
   StatusBadge,
   TableTd,
@@ -9,7 +11,7 @@ import {
   TableWrapper,
 } from '../components/ui';
 import { getAuditLog } from '../data/repo';
-import type { AuditEntry } from '../types';
+import type { AuditEntry, Role } from '../types';
 
 const ADMIN_TABS = [
   { label: 'Overrides', to: '/admin' },
@@ -17,8 +19,15 @@ const ADMIN_TABS = [
   { label: 'Audit', to: '/audit' },
 ];
 
+const CONTROL_CLASS =
+  'w-full rounded-[4px] border border-slate-200 bg-white px-2.5 py-1.5 text-[13px] leading-5 text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800';
+
 export default function Audit() {
   const [entries, setEntries] = useState<AuditEntry[]>(() => getAuditLog());
+  const [roleFilter, setRoleFilter] = useState<'All' | Role>('All');
+  const [actionFilter, setActionFilter] = useState<string>('All');
+  const [dateFrom, setDateFrom] = useState<string>('');
+  const [dateTo, setDateTo] = useState<string>('');
 
   useEffect(() => {
     const sync = () => setEntries(getAuditLog());
@@ -32,13 +41,99 @@ export default function Audit() {
     };
   }, []);
 
+  const actionOptions = useMemo(() => {
+    const unique = Array.from(new Set(entries.map((e) => e.action))).sort();
+    return ['All', ...unique];
+  }, [entries]);
+
+  const filtered = useMemo(() => {
+    return entries.filter((e) => {
+      if (roleFilter !== 'All' && e.role !== roleFilter) return false;
+      if (actionFilter !== 'All' && e.action !== actionFilter) return false;
+      const day = e.timestamp.slice(0, 10);
+      if (dateFrom && day < dateFrom) return false;
+      if (dateTo && day > dateTo) return false;
+      return true;
+    });
+  }, [entries, roleFilter, actionFilter, dateFrom, dateTo]);
+
+  const hasFilters =
+    roleFilter !== 'All' || actionFilter !== 'All' || dateFrom !== '' || dateTo !== '';
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader title="Audit" />
 
       <SectionTabs tabs={ADMIN_TABS} />
 
-      {entries.length === 0 ? (
+      <div className="grid grid-cols-1 gap-3 rounded-[4px] border border-slate-200 bg-white p-3 sm:grid-cols-2 lg:grid-cols-5 lg:items-end">
+        <Field label="Role" htmlFor="audit-role">
+          <select
+            id="audit-role"
+            value={roleFilter}
+            onChange={(e) => setRoleFilter(e.target.value as 'All' | Role)}
+            className={CONTROL_CLASS}
+          >
+            <option value="All">All</option>
+            <option value="User">User</option>
+            <option value="Provider">Provider</option>
+            <option value="Admin">Admin</option>
+          </select>
+        </Field>
+
+        <Field label="Action" htmlFor="audit-action">
+          <select
+            id="audit-action"
+            value={actionFilter}
+            onChange={(e) => setActionFilter(e.target.value)}
+            className={CONTROL_CLASS}
+          >
+            {actionOptions.map((a) => (
+              <option key={a} value={a}>
+                {a}
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        <Field label="From Date" htmlFor="audit-from">
+          <input
+            id="audit-from"
+            type="date"
+            value={dateFrom}
+            onChange={(e) => setDateFrom(e.target.value)}
+            className={CONTROL_CLASS}
+          />
+        </Field>
+
+        <Field label="To Date" htmlFor="audit-to">
+          <input
+            id="audit-to"
+            type="date"
+            value={dateTo}
+            onChange={(e) => setDateTo(e.target.value)}
+            className={CONTROL_CLASS}
+          />
+        </Field>
+
+        <div>
+          <Button
+            variant="secondary"
+            disabled={!hasFilters}
+            onClick={() => {
+              setRoleFilter('All');
+              setActionFilter('All');
+              setDateFrom('');
+              setDateTo('');
+            }}
+            className="w-full"
+          >
+            Clear
+          </Button>
+        </div>
+      </div>
+
+      {filtered.length === 0 ? (
         <EmptyState message="No entries." />
       ) : (
         <TableWrapper>
@@ -54,7 +149,7 @@ export default function Audit() {
             </tr>
           </thead>
           <tbody>
-            {entries.map((e) => (
+            {filtered.map((e) => (
               <tr key={e.id} className="hover:bg-slate-50">
                 <TableTd mono nowrap>
                   {e.timestamp.replace('T', ' ').slice(0, 19)}

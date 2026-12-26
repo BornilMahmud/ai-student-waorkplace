@@ -34,7 +34,7 @@ const STATUS_OPTIONS: RequestStatus[] = [
 ];
 
 const COMPACT_CONTROL_CLASS =
-  'rounded-[6px] border border-slate-200 bg-white px-2.5 py-1.5 text-[14px] leading-5 text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500';
+  'rounded-[4px] border border-slate-200 bg-white px-2.5 py-1 text-[13px] leading-5 text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500';
 
 export default function Admin() {
   const { showToast } = useToast();
@@ -42,6 +42,8 @@ export default function Admin() {
   const [requests, setRequests] = useState<AlignmentRequest[]>(() => getRequests());
   const [targetStatus, setTargetStatus] = useState<Record<string, RequestStatus>>({});
   const [reasons, setReasons] = useState<Record<string, string>>({});
+  const [confirmOverrideId, setConfirmOverrideId] = useState<string | null>(null);
+  const [confirmReset, setConfirmReset] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
   const [message, setMessage] = useState<string>('');
 
@@ -63,7 +65,18 @@ export default function Admin() {
 
   const isAdmin = role === 'Admin';
 
-  const handleOverride = (req: AlignmentRequest) => {
+  const requestOverride = (req: AlignmentRequest) => {
+    setError('');
+    setMessage('');
+    const reason = (reasons[req.id] ?? '').trim();
+    if (!reason) {
+      setError(`Reason is required to override ${req.id}.`);
+      return;
+    }
+    setConfirmOverrideId(req.id);
+  };
+
+  const executeOverride = (req: AlignmentRequest) => {
     setError('');
     setMessage('');
     const nextStatus = targetStatus[req.id] ?? req.status;
@@ -71,11 +84,13 @@ export default function Admin() {
     try {
       adminOverrideStatus(req.id, nextStatus, reason);
       setReasons((prev) => ({ ...prev, [req.id]: '' }));
+      setConfirmOverrideId(null);
       const msg = `${req.id} updated to ${nextStatus}.`;
       setMessage(msg);
       showToast(msg);
       sync();
     } catch (err) {
+      setConfirmOverrideId(null);
       setError(err instanceof Error ? err.message : 'Override failed.');
     }
   };
@@ -92,19 +107,21 @@ export default function Admin() {
     showToast('JSON exported.');
   };
 
-  const handleReset = () => {
+  const executeReset = () => {
     setError('');
     resetSeedData();
     window.dispatchEvent(new Event('zlt-role-change'));
     setTargetStatus({});
     setReasons({});
+    setConfirmOverrideId(null);
+    setConfirmReset(false);
     setMessage('Demo data reset.');
     showToast('Demo data reset.');
     sync();
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
         title="Overrides"
         action={
@@ -112,9 +129,24 @@ export default function Admin() {
             <Button variant="secondary" onClick={handleExport}>
               Export JSON
             </Button>
-            <Button variant="primary" disabled={!isAdmin} onClick={handleReset}>
-              Reset Demo Data
-            </Button>
+            {confirmReset ? (
+              <div className="flex items-center gap-2">
+                <Button variant="primary" disabled={!isAdmin} onClick={executeReset}>
+                  Confirm
+                </Button>
+                <Button variant="secondary" onClick={() => setConfirmReset(false)}>
+                  Cancel
+                </Button>
+              </div>
+            ) : (
+              <Button
+                variant="primary"
+                disabled={!isAdmin}
+                onClick={() => setConfirmReset(true)}
+              >
+                Reset Demo Data
+              </Button>
+            )}
           </>
         }
       />
@@ -124,7 +156,7 @@ export default function Admin() {
       {!isAdmin && (
         <div
           role="status"
-          className="rounded-[6px] border border-amber-200 bg-amber-50 px-4 py-3 text-[14px] leading-5 text-amber-800"
+          className="rounded-[4px] border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] leading-5 text-amber-800"
         >
           Admin role required.
         </div>
@@ -133,7 +165,7 @@ export default function Admin() {
       {error && (
         <div
           role="alert"
-          className="rounded-[6px] border border-red-200 bg-red-50 px-4 py-3 text-[14px] leading-5 text-red-700"
+          className="rounded-[4px] border border-red-200 bg-red-50 px-3 py-2 text-[13px] leading-5 text-red-800"
         >
           {error}
         </div>
@@ -142,7 +174,7 @@ export default function Admin() {
       {message && (
         <div
           role="status"
-          className="rounded-[6px] border border-emerald-200 bg-emerald-50 px-4 py-3 text-[14px] leading-5 text-emerald-700"
+          className="rounded-[4px] border border-emerald-200 bg-emerald-50 px-3 py-2 text-[13px] leading-5 text-emerald-800"
         >
           {message}
         </div>
@@ -160,59 +192,81 @@ export default function Admin() {
           </tr>
         </thead>
         <tbody>
-          {requests.map((req) => (
-            <tr key={req.id} className="hover:bg-slate-50">
-              <TableTd mono nowrap>
-                {req.id}
-              </TableTd>
-              <TableTd>{req.title}</TableTd>
-              <TableTd nowrap>
-                <StatusBadge>{req.status}</StatusBadge>
-              </TableTd>
-              <TableTd nowrap>
-                <select
-                  aria-label={`Next status for ${req.id}`}
-                  disabled={!isAdmin}
-                  value={targetStatus[req.id] ?? req.status}
-                  onChange={(e) =>
-                    setTargetStatus((prev) => ({
-                      ...prev,
-                      [req.id]: e.target.value as RequestStatus,
-                    }))
-                  }
-                  className={COMPACT_CONTROL_CLASS}
-                >
-                  {STATUS_OPTIONS.map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </select>
-              </TableTd>
-              <TableTd nowrap>
-                <input
-                  type="text"
-                  aria-label={`Reason for ${req.id}`}
-                  disabled={!isAdmin}
-                  value={reasons[req.id] ?? ''}
-                  onChange={(e) =>
-                    setReasons((prev) => ({ ...prev, [req.id]: e.target.value }))
-                  }
-                  className={`${COMPACT_CONTROL_CLASS} w-40`}
-                />
-              </TableTd>
-              <TableTd nowrap>
-                <Button
-                  variant="secondary"
-                  disabled={!isAdmin}
-                  onClick={() => handleOverride(req)}
-                  className="px-3 py-1.5 text-xs"
-                >
-                  Override
-                </Button>
-              </TableTd>
-            </tr>
-          ))}
+          {requests.map((req) => {
+            const isConfirming = confirmOverrideId === req.id;
+            return (
+              <tr key={req.id} className="hover:bg-slate-50">
+                <TableTd mono nowrap>
+                  {req.id}
+                </TableTd>
+                <TableTd>{req.title}</TableTd>
+                <TableTd nowrap>
+                  <StatusBadge>{req.status}</StatusBadge>
+                </TableTd>
+                <TableTd nowrap>
+                  <select
+                    aria-label={`Next status for ${req.id}`}
+                    disabled={!isAdmin || isConfirming}
+                    value={targetStatus[req.id] ?? req.status}
+                    onChange={(e) =>
+                      setTargetStatus((prev) => ({
+                        ...prev,
+                        [req.id]: e.target.value as RequestStatus,
+                      }))
+                    }
+                    className={COMPACT_CONTROL_CLASS}
+                  >
+                    {STATUS_OPTIONS.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                </TableTd>
+                <TableTd nowrap>
+                  <input
+                    type="text"
+                    aria-label={`Reason for ${req.id}`}
+                    disabled={!isAdmin || isConfirming}
+                    value={reasons[req.id] ?? ''}
+                    onChange={(e) =>
+                      setReasons((prev) => ({ ...prev, [req.id]: e.target.value }))
+                    }
+                    className={`${COMPACT_CONTROL_CLASS} w-40`}
+                  />
+                </TableTd>
+                <TableTd nowrap>
+                  {isConfirming ? (
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        variant="primary"
+                        onClick={() => executeOverride(req)}
+                        className="px-2.5 py-1 text-xs"
+                      >
+                        Confirm
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        onClick={() => setConfirmOverrideId(null)}
+                        className="px-2.5 py-1 text-xs"
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button
+                      variant="secondary"
+                      disabled={!isAdmin}
+                      onClick={() => requestOverride(req)}
+                      className="px-2.5 py-1 text-xs"
+                    >
+                      Override
+                    </Button>
+                  )}
+                </TableTd>
+              </tr>
+            );
+          })}
         </tbody>
       </TableWrapper>
     </div>
