@@ -1,0 +1,462 @@
+import type {
+  AiSuggestion,
+  AlignmentRequest,
+  AuditEntry,
+  GraduateOutcome,
+  KnowledgeDoc,
+  Program,
+  RequestStatus,
+  Role,
+  Skill,
+} from '../types';
+import {
+  SEED_AUDIT_LOG,
+  SEED_KNOWLEDGE_DOCS,
+  SEED_OUTCOMES,
+  SEED_PROGRAMS,
+  SEED_REQUESTS,
+  SEED_SKILLS,
+} from './seed';
+
+const STORAGE_KEYS = {
+  role: 'zlt_role',
+  requests: 'zlt_requests',
+  audit: 'zlt_audit',
+} as const;
+
+const VALID_ROLES: Role[] = ['User', 'Provider', 'Admin'];
+
+function clone<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+function hasStorage(): boolean {
+  return typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
+}
+
+function readJson<T>(key: string, fallback: T): T {
+  if (!hasStorage()) return clone(fallback);
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) {
+      window.localStorage.setItem(key, JSON.stringify(fallback));
+      return clone(fallback);
+    }
+    return JSON.parse(raw) as T;
+  } catch {
+    return clone(fallback);
+  }
+}
+
+function writeJson<T>(key: string, value: T): void {
+  if (!hasStorage()) return;
+  window.localStorage.setItem(key, JSON.stringify(value));
+}
+
+function notifyChange(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('zlt-data-change'));
+  }
+}
+
+function nextId(prefix: string): string {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function nextRequestId(existing: AlignmentRequest[]): string {
+  let maxNum = 100;
+  for (const r of existing) {
+    const match = r.id.match(/^REQ-(\d+)$/);
+    if (match) {
+      const n = parseInt(match[1], 10);
+      if (n > maxNum) maxNum = n;
+    }
+  }
+  return `REQ-${maxNum + 1}`;
+}
+
+export function getRole(): Role {
+  if (!hasStorage()) return 'User';
+  const stored = window.localStorage.getItem(STORAGE_KEYS.role);
+  if (stored && VALID_ROLES.includes(stored as Role)) {
+    return stored as Role;
+  }
+  window.localStorage.setItem(STORAGE_KEYS.role, 'User');
+  return 'User';
+}
+
+export function setRole(role: Role): void {
+  const prev = getRole();
+  if (!VALID_ROLES.includes(role)) {
+    throw new Error(`Invalid role: ${String(role)}`);
+  }
+  if (hasStorage()) {
+    window.localStorage.setItem(STORAGE_KEYS.role, role);
+  }
+  if (prev !== role) {
+    logAudit({
+      actor: role,
+      role,
+      action: 'ROLE_CHANGED',
+      entityType: 'Role',
+      entityId: role,
+      summary: `Switched active role from ${prev} to ${role}`,
+    });
+  }
+  notifyChange();
+}
+
+export function getPrograms(): Program[] {
+  return clone(SEED_PROGRAMS);
+}
+
+export function getSkills(): Skill[] {
+  return clone(SEED_SKILLS);
+}
+
+export function getKnowledgeDocs(): KnowledgeDoc[] {
+  return clone(SEED_KNOWLEDGE_DOCS);
+}
+
+export function getOutcomes(): GraduateOutcome[] {
+  return clone(SEED_OUTCOMES);
+}
+
+export function getRequests(): AlignmentRequest[] {
+  return readJson<AlignmentRequest[]>(STORAGE_KEYS.requests, SEED_REQUESTS);
+}
+
+export function getRequestById(id: string): AlignmentRequest | undefined {
+  return getRequests().find((r) => r.id === id);
+}
+
+export function getAuditLog(): AuditEntry[] {
+  const entries = readJson<AuditEntry[]>(STORAGE_KEYS.audit, SEED_AUDIT_LOG);
+  return [...entries].sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+}
+
+export function logAudit(entry: Omit<AuditEntry, 'id' | 'timestamp'>): AuditEntry {
+  const existing = readJson<AuditEntry[]>(STORAGE_KEYS.audit, SEED_AUDIT_LOG);
+  const fullEntry: AuditEntry = {
+    ...entry,
+    id: nextId('aud'),
+    timestamp: new Date().toISOString(),
+  };
+  const updated = [fullEntry, ...existing];
+  writeJson(STORAGE_KEYS.audit, updated);
+  notifyChange();
+  return fullEntry;
+}
+
+export function createRequest(input: {
+  title: string;
+  programId: string;
+  skillIds: string[];
+  priority: 'High' | 'Medium' | 'Low';
+  description: string;
+}): AlignmentRequest {
+  const role = getRole();
+  const requests = getRequests();
+  const now = new Date().toISOString();
+  const id = nextRequestId(requests);
+  const title = input.title.trim();
+  const description = input.description.trim();
+
+  if (!title) {
+    throw new Error('Request title is required.');
+  }
+
+  const created: AlignmentRequest = {
+    id,
+    title,
+    programId: input.programId,
+    skillIds: [...input.skillIds],
+    status: 'Draft',
+    priority: input.priority,
+    createdBy: `Active ${role}`,
+    createdAt: now,
+    updatedAt: now,
+    description,
+    timeline: [
+      {
+        id: nextId('ev'),
+        timestamp: now,
+        actor: role,
+        role,
+        status: 'Draft',
+        note: 'Created new alignment request.',
+      },
+    ],
+  };
+
+  writeJson(STORAGE_KEYS.requests, [created, ...requests]);
+  logAudit({
+    actor: role,
+    role,
+    action: 'REQUEST_CREATED',
+    entityType: 'Request',
+    entityId: id,
+    summary: `Created alignment request: ${title}`,
+  });
+  notifyChange();
+  return created;
+}
+
+export function attachAiSuggestion(
+  id: string,
+  suggestion: AiSuggestion
+): AlignmentRequest {
+  const role = getRole();
+  const requests = getRequests();
+  const idx = requests.findIndex((r) => r.id === id);
+  if (idx === -1) {
+    throw new Error(`Request not found: ${id}`);
+  }
+
+  const now = new Date().toISOString();
+  const current = requests[idx];
+  const updated: AlignmentRequest = {
+    ...current,
+    status: 'AI Suggested',
+    aiSuggestion: clone(suggestion),
+    updatedAt: now,
+    timeline: [
+      ...current.timeline,
+      {
+        id: nextId('ev'),
+        timestamp: now,
+        actor: 'AI Suggestion Engine',
+        role,
+        status: 'AI Suggested',
+        note: `Attached ${suggestion.mode} suggestion; never auto-approves.`,
+      },
+    ],
+  };
+
+  requests[idx] = updated;
+  writeJson(STORAGE_KEYS.requests, requests);
+  logAudit({
+    actor: 'AI Suggestion Engine',
+    role,
+    action: 'AI_SUGGESTION_ATTACHED',
+    entityType: 'AI',
+    entityId: id,
+    summary: `Attached ${suggestion.mode} AI suggestion to ${id} (awaiting User confirmation)`,
+  });
+  notifyChange();
+  return updated;
+}
+
+export function confirmRequest(id: string, note?: string): AlignmentRequest {
+  const role = getRole();
+  if (role !== 'User') {
+    throw new Error('Only the User role can confirm an AI-suggested request.');
+  }
+
+  const requests = getRequests();
+  const idx = requests.findIndex((r) => r.id === id);
+  if (idx === -1) {
+    throw new Error(`Request not found: ${id}`);
+  }
+
+  const current = requests[idx];
+  if (current.status !== 'AI Suggested') {
+    throw new Error('Request must be in AI Suggested status before User confirmation.');
+  }
+
+  const now = new Date().toISOString();
+  const trimmedNote = note?.trim() || 'User explicitly confirmed AI suggestion.';
+  const updated: AlignmentRequest = {
+    ...current,
+    status: 'User Confirmed',
+    updatedAt: now,
+    timeline: [
+      ...current.timeline,
+      {
+        id: nextId('ev'),
+        timestamp: now,
+        actor: 'User',
+        role: 'User',
+        status: 'User Confirmed',
+        note: trimmedNote,
+      },
+    ],
+  };
+
+  requests[idx] = updated;
+  writeJson(STORAGE_KEYS.requests, requests);
+  logAudit({
+    actor: 'User',
+    role: 'User',
+    action: 'REQUEST_CONFIRMED',
+    entityType: 'Request',
+    entityId: id,
+    summary: `Confirmed ${id}: ${trimmedNote}`,
+  });
+  notifyChange();
+  return updated;
+}
+
+export function providerDecision(
+  id: string,
+  decision: 'Provider Accepted' | 'Provider Rejected',
+  note: string
+): AlignmentRequest {
+  const role = getRole();
+  if (role !== 'Provider') {
+    throw new Error('Only the Provider role can accept or reject a confirmed request.');
+  }
+
+  const trimmedNote = note.trim();
+  if (!trimmedNote) {
+    throw new Error('A non-empty rationale note is required for provider decisions.');
+  }
+
+  const requests = getRequests();
+  const idx = requests.findIndex((r) => r.id === id);
+  if (idx === -1) {
+    throw new Error(`Request not found: ${id}`);
+  }
+
+  const current = requests[idx];
+  if (current.status !== 'User Confirmed') {
+    throw new Error('Request must be User Confirmed before Provider decision.');
+  }
+
+  const now = new Date().toISOString();
+  const updated: AlignmentRequest = {
+    ...current,
+    status: decision,
+    providerNote: trimmedNote,
+    updatedAt: now,
+    timeline: [
+      ...current.timeline,
+      {
+        id: nextId('ev'),
+        timestamp: now,
+        actor: 'Provider',
+        role: 'Provider',
+        status: decision,
+        note: trimmedNote,
+      },
+    ],
+  };
+
+  requests[idx] = updated;
+  writeJson(STORAGE_KEYS.requests, requests);
+  logAudit({
+    actor: 'Provider',
+    role: 'Provider',
+    action: decision === 'Provider Accepted' ? 'PROVIDER_ACCEPTED' : 'PROVIDER_REJECTED',
+    entityType: 'Request',
+    entityId: id,
+    summary: `${decision} ${id}: ${trimmedNote}`,
+  });
+  notifyChange();
+  return updated;
+}
+
+export function adminOverrideStatus(
+  id: string,
+  nextStatus: RequestStatus,
+  note: string
+): AlignmentRequest {
+  const role = getRole();
+  if (role !== 'Admin') {
+    throw new Error('Only the Admin role can override request status.');
+  }
+
+  const requests = getRequests();
+  const idx = requests.findIndex((r) => r.id === id);
+  if (idx === -1) {
+    throw new Error(`Request not found: ${id}`);
+  }
+
+  const current = requests[idx];
+  const now = new Date().toISOString();
+  const trimmedNote = note.trim() || `Admin overrode status from ${current.status} to ${nextStatus}.`;
+  const updated: AlignmentRequest = {
+    ...current,
+    status: nextStatus,
+    updatedAt: now,
+    timeline: [
+      ...current.timeline,
+      {
+        id: nextId('ev'),
+        timestamp: now,
+        actor: 'Admin',
+        role: 'Admin',
+        status: nextStatus,
+        note: trimmedNote,
+      },
+    ],
+  };
+
+  requests[idx] = updated;
+  writeJson(STORAGE_KEYS.requests, requests);
+  logAudit({
+    actor: 'Admin',
+    role: 'Admin',
+    action: 'STATUS_OVERRIDE',
+    entityType: 'Request',
+    entityId: id,
+    summary: `Overrode ${id} from ${current.status} to ${nextStatus}: ${trimmedNote}`,
+  });
+  notifyChange();
+  return updated;
+}
+
+export function exportAllData(): string {
+  return JSON.stringify(
+    {
+      exportedAt: new Date().toISOString(),
+      role: getRole(),
+      programs: getPrograms(),
+      skills: getSkills(),
+      knowledgeDocs: getKnowledgeDocs(),
+      outcomes: getOutcomes(),
+      requests: getRequests(),
+      auditLog: getAuditLog(),
+    },
+    null,
+    2
+  );
+}
+
+export function resetSeedData(): void {
+  if (hasStorage()) {
+    window.localStorage.setItem(STORAGE_KEYS.role, 'User');
+    window.localStorage.setItem(STORAGE_KEYS.requests, JSON.stringify(SEED_REQUESTS));
+    window.localStorage.setItem(STORAGE_KEYS.audit, JSON.stringify(SEED_AUDIT_LOG));
+  }
+  logAudit({
+    actor: 'System',
+    role: 'Admin',
+    action: 'SEED_RESET',
+    entityType: 'System',
+    entityId: 'localStorage',
+    summary: 'Reset localStorage state to initial seed dataset',
+  });
+  notifyChange();
+}
+
+export function getStorageStats(): {
+  keys: number;
+  approxBytes: number;
+  requestCount: number;
+  auditCount: number;
+} {
+  let keys = 0;
+  let approxBytes = 0;
+  if (hasStorage()) {
+    keys = window.localStorage.length;
+    for (let i = 0; i < keys; i += 1) {
+      const k = window.localStorage.key(i) ?? '';
+      const v = window.localStorage.getItem(k) ?? '';
+      approxBytes += (k.length + v.length) * 2;
+    }
+  }
+  const requestCount = getRequests().length;
+  const auditCount = getAuditLog().length;
+  return { keys, approxBytes, requestCount, auditCount };
+}

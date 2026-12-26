@@ -1,0 +1,156 @@
+export type Role = 'User' | 'Provider' | 'Admin';
+
+export type RequestStatus =
+  | 'Draft'
+  | 'AI Suggested'
+  | 'User Confirmed'
+  | 'Provider Accepted'
+  | 'Provider Rejected'
+  | 'Completed';
+
+export type AiMode = 'live' | 'Offline estimate';
+
+export interface TraceStep {
+  step: string;
+  detail: string;
+  durationMs: number;
+}
+
+export interface Program {
+  id: string;
+  code: string;
+  name: string;
+  department: string;
+  credits: number;
+  enrolled: number;
+  coveredSkillIds: string[];
+  avgPlacementRate: number;
+}
+
+export interface Skill {
+  id: string;
+  name: string;
+  category: string;
+  demand: number;
+  coverage: number;
+  gap: number;
+  yoyGrowth: number;
+  employerCount: number;
+  priorityScore: number;
+}
+
+export interface TimelineEvent {
+  id: string;
+  timestamp: string;
+  actor: string;
+  role: Role;
+  status: RequestStatus;
+  note: string;
+}
+
+export interface AiSuggestion {
+  summary: string;
+  recommendedChanges: string[];
+  targetSkills: string[];
+  mode: AiMode;
+  trace: TraceStep[];
+  generatedAt: string;
+}
+
+export interface AlignmentRequest {
+  id: string;
+  title: string;
+  programId: string;
+  skillIds: string[];
+  status: RequestStatus;
+  priority: 'High' | 'Medium' | 'Low';
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  description: string;
+  providerNote?: string;
+  aiSuggestion?: AiSuggestion;
+  timeline: TimelineEvent[];
+}
+
+export interface GraduateOutcome {
+  id: string;
+  cohort: string;
+  programId: string;
+  programName: string;
+  employer: string;
+  role: string;
+  status: 'Placed' | 'In Process' | 'Continuing';
+  monthsToHire: number | null;
+  skillMatchPct: number;
+}
+
+export interface KnowledgeDoc {
+  id: string;
+  title: string;
+  category: string;
+  updatedAt: string;
+  content: string;
+}
+
+export interface AuditEntry {
+  id: string;
+  timestamp: string;
+  actor: string;
+  role: Role;
+  action: string;
+  entityType: 'Request' | 'Role' | 'System' | 'AI';
+  entityId: string;
+  summary: string;
+}
+
+export interface PlannerResponse {
+  overview: string;
+  phases: {
+    phase: string;
+    focus: string;
+    deliverables: string[];
+    weeks: number;
+  }[];
+  skillsToAdd: string[];
+  mode: AiMode;
+  trace: TraceStep[];
+  generatedAt: string;
+}
+
+export interface AssistantResponse {
+  answer: string;
+  citations: string[];
+  mode: AiMode;
+  trace: TraceStep[];
+  generatedAt: string;
+}
+
+export interface InsightsResponse {
+  summary: string;
+  findings: {
+    area: string;
+    metric: string;
+    detail: string;
+  }[];
+  recommendations: string[];
+  mode: AiMode;
+  trace: TraceStep[];
+  generatedAt: string;
+}
+
+export interface SuggestResponse {
+  summary: string;
+  recommendedChanges: string[];
+  targetSkills: string[];
+  mode: AiMode;
+  trace: TraceStep[];
+  generatedAt: string;
+}
+
+export interface HealthResponse {
+  ok: boolean;
+  aiMode: 'live' | 'offline';
+  model: string;
+  timestamp: string;
+}
