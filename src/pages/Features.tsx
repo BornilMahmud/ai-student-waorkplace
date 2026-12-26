@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { PageHeader, TableTd, TableTh, TableWrapper } from '../components/ui';
 
 const CLAIMS = [
-  { id: 'F01', claim: 'No login.', route: '/', expected: 'All 13 routes load directly.' },
+  { id: 'F01', claim: 'No login.', route: '/', expected: 'All 16 routes load directly.' },
   { id: 'F02', claim: 'Role persists.', route: '/', expected: 'Role survives refresh.' },
   { id: 'F03', claim: 'Requests persist.', route: '/requests', expected: 'Created request survives refresh.' },
   { id: 'F04', claim: 'AI never auto-approves.', route: '/requests/REQ-103', expected: 'Ask AI sets AI Suggested only.' },

@@ -245,6 +245,9 @@ export default function App() {
                       <span>System Status</span>
                       <span aria-hidden="true" className="opacity-60">›</span>
                     </Link>
+                    <div className="px-3 pt-1 pb-0.5 text-[11px] font-medium text-on-surface-variant opacity-80">
+                      Demo data
+                    </div>
                   </div>
                 </div>
               </div>
@@ -377,6 +380,9 @@ export default function App() {
                     <span>System Status</span>
                     <span aria-hidden="true" className="text-on-surface-variant">›</span>
                   </Link>
+                  <div className="px-4 pt-1 pb-1 text-[12px] font-medium text-on-surface-variant opacity-80">
+                    Demo data
+                  </div>
                 </div>
               </div>
             </BottomSheet>
