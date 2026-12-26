@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import type { AlignmentRequest, RequestStatus, SuggestResponse } from '../types';
 import {
@@ -25,8 +25,8 @@ export default function RequestDetail() {
   const { id } = useParams<{ id: string }>();
   const { role } = useRole();
 
-  const programs = getPrograms();
-  const skills = getSkills();
+  const programs = useMemo(() => getPrograms(), []);
+  const skills = useMemo(() => getSkills(), []);
   const programById = useMemo(
     () => new Map(programs.map((p) => [p.id, p])),
     [programs]
@@ -49,6 +49,23 @@ export default function RequestDetail() {
     request?.status ?? 'Draft'
   );
   const [overrideNote, setOverrideNote] = useState('');
+
+  useEffect(() => {
+    const sync = () => {
+      const latest = id ? getRequestById(id) : undefined;
+      setRequest(latest);
+      if (latest) {
+        setOverrideStatus(latest.status);
+      }
+    };
+    sync();
+    window.addEventListener('zlt-data-change', sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener('zlt-data-change', sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, [id]);
 
   if (!id || !request) {
     return (
@@ -95,14 +112,26 @@ export default function RequestDetail() {
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);
       }
-      const data = (await response.json()) as SuggestResponse;
+      const data = (await response.json()) as Partial<SuggestResponse>;
+      if (
+        typeof data.summary !== 'string' ||
+        !Array.isArray(data.recommendedChanges) ||
+        !Array.isArray(data.targetSkills) ||
+        !Array.isArray(data.trace) ||
+        (data.mode !== 'live' && data.mode !== 'Offline estimate')
+      ) {
+        throw new Error('Invalid AI suggestion response schema.');
+      }
       const updated = attachAiSuggestion(request.id, {
         summary: data.summary,
         recommendedChanges: data.recommendedChanges,
         targetSkills: data.targetSkills,
         mode: data.mode,
         trace: data.trace,
-        generatedAt: new Date().toISOString(),
+        generatedAt:
+          typeof data.generatedAt === 'string' && data.generatedAt
+            ? data.generatedAt
+            : new Date().toISOString(),
       });
       refresh(updated);
       setActionMessage(`AI suggestion attached (${data.mode}). Status set to AI Suggested.`);
@@ -148,10 +177,6 @@ export default function RequestDetail() {
   const handleAdminOverride = () => {
     setActionError(null);
     setActionMessage(null);
-    if (!overrideNote.trim()) {
-      setActionError('Admin override note is required.');
-      return;
-    }
     try {
       const updated = adminOverrideStatus(request.id, overrideStatus, overrideNote.trim());
       refresh(updated);
@@ -441,7 +466,7 @@ export default function RequestDetail() {
               </div>
               <div className="sm:col-span-2">
                 <label htmlFor="override-note" className="mb-1 block text-xs text-neutral-700">
-                  Override Note (required)
+                  Override Note (optional)
                 </label>
                 <input
                   id="override-note"

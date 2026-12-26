@@ -8,7 +8,7 @@ function calcPriority(demand: number, coverage: number, yoyGrowth: number, emplo
 }
 
 export default function SkillsMap() {
-  const skills = getSkills();
+  const skills = useMemo(() => getSkills(), []);
   const categories = useMemo(
     () => Array.from(new Set(skills.map((s) => s.category))).sort(),
     [skills]

@@ -19,7 +19,16 @@ export default function Status() {
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);
       }
-      const data = (await response.json()) as HealthResponse;
+      const contentType = response.headers.get('content-type') ?? '';
+      if (!contentType.includes('application/json')) {
+        throw new Error('Invalid JSON response from server.');
+      }
+      let data: HealthResponse;
+      try {
+        data = (await response.json()) as HealthResponse;
+      } catch {
+        throw new Error('Invalid JSON response from server.');
+      }
       setHealth(data);
     } catch (err) {
       setHealth(null);

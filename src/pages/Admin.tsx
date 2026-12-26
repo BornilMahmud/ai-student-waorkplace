@@ -37,11 +37,13 @@ export default function Admin() {
   useEffect(() => {
     const sync = () => refreshData();
     window.addEventListener('storage', sync);
-    window.addEventListener('rolechange', sync);
+    window.addEventListener('zlt-role-change', sync);
+    window.addEventListener('zlt-data-change', sync);
     window.addEventListener('focus', sync);
     return () => {
       window.removeEventListener('storage', sync);
-      window.removeEventListener('rolechange', sync);
+      window.removeEventListener('zlt-role-change', sync);
+      window.removeEventListener('zlt-data-change', sync);
       window.removeEventListener('focus', sync);
     };
   }, []);
@@ -106,6 +108,7 @@ export default function Admin() {
     }
     try {
       resetSeedData();
+      window.dispatchEvent(new CustomEvent('zlt-role-change', { detail: getRole() }));
       refreshData();
       setSelectedStatuses({});
       setNotes({});

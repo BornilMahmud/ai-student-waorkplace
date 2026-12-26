@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   getAuditLog,
@@ -22,6 +23,20 @@ const QUICK_LINKS = [
 ];
 
 export default function Home() {
+  const [, setTick] = useState(0);
+
+  useEffect(() => {
+    const refresh = () => setTick((t) => t + 1);
+    window.addEventListener('zlt-data-change', refresh);
+    window.addEventListener('zlt-role-change', refresh);
+    window.addEventListener('storage', refresh);
+    return () => {
+      window.removeEventListener('zlt-data-change', refresh);
+      window.removeEventListener('zlt-role-change', refresh);
+      window.removeEventListener('storage', refresh);
+    };
+  }, []);
+
   const programs = getPrograms();
   const skills = getSkills();
   const requests = getRequests();

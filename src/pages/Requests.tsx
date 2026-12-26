@@ -1,4 +1,4 @@
-import { FormEvent, useMemo, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { AlignmentRequest, RequestStatus } from '../types';
 import {
@@ -20,14 +20,26 @@ const STATUSES: RequestStatus[] = [
 const PRIORITIES: Array<'High' | 'Medium' | 'Low'> = ['High', 'Medium', 'Low'];
 
 export default function Requests() {
-  const programs = getPrograms();
-  const skills = getSkills();
+  const programs = useMemo(() => getPrograms(), []);
+  const skills = useMemo(() => getSkills(), []);
   const programById = useMemo(
     () => new Map(programs.map((p) => [p.id, p.name])),
     [programs]
   );
 
   const [requests, setRequests] = useState<AlignmentRequest[]>(() => getRequests());
+
+  useEffect(() => {
+    const sync = () => setRequests(getRequests());
+    window.addEventListener('zlt-data-change', sync);
+    window.addEventListener('zlt-role-change', sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener('zlt-data-change', sync);
+      window.removeEventListener('zlt-role-change', sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
   const [statusFilter, setStatusFilter] = useState<string>('All');
   const [priorityFilter, setPriorityFilter] = useState<string>('All');
   const [programFilter, setProgramFilter] = useState<string>('All');

@@ -35,6 +35,20 @@ function isNonEmptyString(val: unknown): val is string {
   return typeof val === 'string' && val.trim().length > 0;
 }
 
+function asString(val: unknown, fallback: string): string {
+  if (typeof val !== 'string') return fallback;
+  const trimmed = val.trim();
+  return trimmed.length > 0 ? trimmed : fallback;
+}
+
+function asArray<T>(val: unknown): T[] {
+  return Array.isArray(val) ? (val as T[]) : [];
+}
+
+function redactSecrets(message: string): string {
+  return message.replace(/([?&]key=)[^&\s]+/gi, '$1[REDACTED]');
+}
+
 function extractJsonText(raw: string): string {
   const trimmed = raw.trim();
   if (trimmed.startsWith('```')) {
@@ -146,7 +160,7 @@ async function callGeminiJson<T>(
       step: 'Gemini REST Call',
       detail: isAbort
         ? `Timed out after ${REQUEST_TIMEOUT_MS}ms; falling back to Offline estimate.`
-        : `Request error (${err instanceof Error ? err.message : 'unknown'}); falling back to Offline estimate.`,
+        : `Request error (${redactSecrets(err instanceof Error ? err.message : 'unknown')}); falling back to Offline estimate.`,
       durationMs: elapsed,
     });
     return { error: isAbort ? 'timeout' : 'network_error', trace };
@@ -156,22 +170,27 @@ async function callGeminiJson<T>(
 }
 
 export async function runPlanner(input: {
-  programName?: string;
-  targetRole?: string;
-  focusNotes?: string;
-  skills?: Array<{ name: string; gap?: number; priorityScore?: number }>;
+  programName?: unknown;
+  targetRole?: unknown;
+  focusNotes?: unknown;
+  skills?: unknown;
 }): Promise<PlannerResponse> {
   const generatedAt = new Date().toISOString();
-  const programName = input.programName?.trim() || 'Applied AI Engineering';
-  const targetRole = input.targetRole?.trim() || 'AI Systems Engineer';
-  const focusNotes = input.focusNotes?.trim() || 'Close top employer-reported technical gaps.';
+  const programName = asString(input.programName, 'Applied AI Engineering');
+  const targetRole = asString(input.targetRole, 'AI Systems Engineer');
+  const focusNotes = asString(input.focusNotes, 'Close top employer-reported technical gaps.');
+  const inputSkills = asArray<{ name?: unknown; gap?: unknown; priorityScore?: unknown }>(
+    input.skills
+  ).filter((s): s is { name: string; gap?: number; priorityScore?: number } => {
+    return Boolean(s && typeof s === 'object' && typeof s.name === 'string' && s.name.trim().length > 0);
+  });
 
   const prompt = [
     'Return strict JSON only with keys: overview (string), phases (array of { phase: string, focus: string, deliverables: string[], weeks: number }), skillsToAdd (string[]).',
     `Program: ${programName}`,
     `Target role: ${targetRole}`,
     `Focus notes: ${focusNotes}`,
-    `Context skills: ${JSON.stringify(input.skills ?? [])}`,
+    `Context skills: ${JSON.stringify(inputSkills)}`,
     'Produce 4 implementation phases totaling 12-16 weeks and 3-5 concrete skillsToAdd.',
   ].join('\n');
 
@@ -214,9 +233,9 @@ export async function runPlanner(input: {
     };
   }
 
-  const candidateSkills = (input.skills ?? [])
+  const candidateSkills = inputSkills
     .slice()
-    .sort((a, b) => (b.priorityScore ?? b.gap ?? 0) - (a.priorityScore ?? a.gap ?? 0))
+    .sort((a, b) => (Number(b.priorityScore ?? b.gap ?? 0) || 0) - (Number(a.priorityScore ?? a.gap ?? 0) || 0))
     .slice(0, 4)
     .map((s) => s.name);
 
@@ -323,11 +342,12 @@ function matchDocCitations(question: string): string[] {
 }
 
 export async function runAssistant(input: {
-  question?: string;
-  docs?: Array<{ title: string; content: string }>;
+  question?: unknown;
+  docs?: unknown;
 }): Promise<AssistantResponse> {
   const generatedAt = new Date().toISOString();
-  const question = input.question?.trim() || 'How are workforce skills gaps scored?';
+  const question = asString(input.question, 'How are workforce skills gaps scored?');
+  const inputDocs = asArray<{ title: string; content: string }>(input.docs);
   const availableTitles = [...KNOWLEDGE_DOC_TITLES];
 
   const prompt = [
@@ -335,7 +355,7 @@ export async function runAssistant(input: {
     'Every citation MUST be an exact string copied from this allowed list:',
     JSON.stringify(availableTitles),
     `Question: ${question}`,
-    `Reference snippets: ${JSON.stringify((input.docs ?? []).slice(0, 6))}`,
+    `Reference snippets: ${JSON.stringify(inputDocs.slice(0, 6))}`,
   ].join('\n');
 
   const isValid = (data: unknown): data is Pick<AssistantResponse, 'answer' | 'citations'> => {
@@ -413,20 +433,35 @@ export async function runAssistant(input: {
 }
 
 export async function runInsights(input: {
-  focus?: string;
-  programs?: Array<{ name: string; enrolled?: number; avgPlacementRate?: number }>;
-  skills?: Array<{ name: string; gap?: number; priorityScore?: number; demand?: number; coverage?: number }>;
-  outcomes?: Array<{ status?: string; monthsToHire?: number | null; skillMatchPct?: number }>;
+  focus?: unknown;
+  programs?: unknown;
+  skills?: unknown;
+  outcomes?: unknown;
 }): Promise<InsightsResponse> {
   const generatedAt = new Date().toISOString();
-  const focus = input.focus?.trim() || 'Overall Workforce Alignment';
+  const focus = asString(input.focus, 'Overall Workforce Alignment');
+  const programs = asArray<{ name?: string; enrolled?: number; avgPlacementRate?: number }>(input.programs).filter(
+    (p): p is { name: string; enrolled?: number; avgPlacementRate?: number } => Boolean(p && typeof p === 'object')
+  );
+  const skills = asArray<{ name?: string; gap?: number; priorityScore?: number; demand?: number; coverage?: number }>(
+    input.skills
+  ).filter(
+    (s): s is { name: string; gap?: number; priorityScore?: number; demand?: number; coverage?: number } =>
+      Boolean(s && typeof s === 'object')
+  );
+  const outcomes = asArray<{ status?: string; monthsToHire?: number | null; skillMatchPct?: number }>(
+    input.outcomes
+  ).filter(
+    (o): o is { status?: string; monthsToHire?: number | null; skillMatchPct?: number } =>
+      Boolean(o && typeof o === 'object')
+  );
 
   const prompt = [
     'Return strict JSON only with keys: summary (string), findings (array of { area: string, metric: string, detail: string }), recommendations (string[]).',
     `Focus: ${focus}`,
-    `Programs: ${JSON.stringify(input.programs ?? [])}`,
-    `Skills: ${JSON.stringify(input.skills ?? [])}`,
-    `Outcomes: ${JSON.stringify(input.outcomes ?? [])}`,
+    `Programs: ${JSON.stringify(programs)}`,
+    `Skills: ${JSON.stringify(skills)}`,
+    `Outcomes: ${JSON.stringify(outcomes)}`,
     'Return 4 findings and 3-4 actionable recommendations.',
   ].join('\n');
 
@@ -467,13 +502,9 @@ export async function runInsights(input: {
     };
   }
 
-  const skills = input.skills ?? [];
-  const outcomes = input.outcomes ?? [];
-  const programs = input.programs ?? [];
-
   const topSkill = skills
     .slice()
-    .sort((a, b) => (b.priorityScore ?? b.gap ?? 0) - (a.priorityScore ?? a.gap ?? 0))[0];
+    .sort((a, b) => (Number(b.priorityScore ?? b.gap ?? 0) || 0) - (Number(a.priorityScore ?? a.gap ?? 0) || 0))[0];
 
   const placedCount = outcomes.filter((o) => o.status === 'Placed').length;
   const placementPct =
@@ -481,11 +512,17 @@ export async function runInsights(input: {
 
   const hireMonths = outcomes
     .map((o) => o.monthsToHire)
-    .filter((m): m is number => typeof m === 'number' && Number.isFinite(m));
-  const avgMonths =
-    hireMonths.length > 0
-      ? `${(hireMonths.reduce((a, b) => a + b, 0) / hireMonths.length).toFixed(1)} mo`
-      : '3.2 mo';
+    .filter((m): m is number => typeof m === 'number' && Number.isFinite(m))
+    .sort((a, b) => a - b);
+  let medianMonths = '3.2 mo';
+  if (hireMonths.length > 0) {
+    const mid = Math.floor(hireMonths.length / 2);
+    const med =
+      hireMonths.length % 2 === 1
+        ? hireMonths[mid]
+        : (hireMonths[mid - 1] + hireMonths[mid]) / 2;
+    medianMonths = `${med.toFixed(1)} mo`;
+  }
 
   const skillMatches = outcomes
     .map((o) => o.skillMatchPct)
@@ -500,9 +537,10 @@ export async function runInsights(input: {
     findings: [
       {
         area: 'Highest Priority Skill Gap',
-        metric: topSkill?.priorityScore
-          ? `Score ${topSkill.priorityScore}`
-          : 'Gap 38 pts',
+        metric:
+          topSkill?.priorityScore != null
+            ? `Score ${topSkill.priorityScore}`
+            : 'Gap 38 pts',
         detail: `${topSkill?.name ?? 'RAG & LLM Orchestration'} exhibits the strongest combined gap, YoY growth, and employer demand.`,
       },
       {
@@ -512,7 +550,7 @@ export async function runInsights(input: {
       },
       {
         area: 'Median Time to Hire',
-        metric: avgMonths,
+        metric: medianMonths,
         detail: 'Shorter hire cycles correlate with programs covering deployment, evaluation, and safety skills.',
       },
       {
@@ -546,26 +584,30 @@ export async function runInsights(input: {
 }
 
 export async function runSuggest(input: {
-  title?: string;
-  description?: string;
-  programName?: string;
-  skills?: string[];
-  priority?: string;
+  title?: unknown;
+  description?: unknown;
+  programName?: unknown;
+  skills?: unknown;
+  priority?: unknown;
 }): Promise<SuggestResponse> {
   const generatedAt = new Date().toISOString();
-  const title = input.title?.trim() || 'Curriculum Alignment Request';
-  const programName = input.programName?.trim() || 'Applied AI Engineering';
-  const description = input.description?.trim() || 'Align coursework with regional employer demand.';
+  const title = asString(input.title, 'Curriculum Alignment Request');
+  const programName = asString(input.programName, 'Applied AI Engineering');
+  const description = asString(input.description, 'Align coursework with regional employer demand.');
+  const rawSkills = asArray<unknown>(input.skills).filter(
+    (s): s is string => typeof s === 'string' && s.trim().length > 0
+  );
   const targetSkills =
-    Array.isArray(input.skills) && input.skills.length > 0
-      ? input.skills
+    rawSkills.length > 0
+      ? rawSkills
       : ['RAG & LLM Orchestration', 'PyTorch & Evaluation'];
+  const priority = asString(input.priority, 'High');
 
   const prompt = [
     'Return strict JSON only with keys: summary (string), recommendedChanges (string[]), targetSkills (string[]).',
     `Request title: ${title}`,
     `Program: ${programName}`,
-    `Priority: ${input.priority ?? 'High'}`,
+    `Priority: ${priority}`,
     `Description: ${description}`,
     `Target skills: ${JSON.stringify(targetSkills)}`,
     'Provide 3-5 concrete, reviewable curriculum changes. Never claim the request is approved.',

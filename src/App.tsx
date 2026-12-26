@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import { NavLink, Route, Routes } from 'react-router-dom';
+import { Link, NavLink, Route, Routes } from 'react-router-dom';
 import type { Role } from './types';
 import { getRole, setRole as persistRole } from './data/repo';
 import Home from './pages/Home';
@@ -133,6 +133,23 @@ export default function App() {
             <Route path="/audit" element={<Audit />} />
             <Route path="/features" element={<Features />} />
             <Route path="/status" element={<Status />} />
+            <Route
+              path="*"
+              element={
+                <div className="space-y-4">
+                  <h1 className="text-2xl font-semibold text-black">Not Found</h1>
+                  <div className="border border-neutral-300 bg-neutral-100 p-4 text-sm text-neutral-900">
+                    Page not found.
+                  </div>
+                  <Link
+                    to="/"
+                    className="inline-block border border-neutral-300 bg-white px-3 py-1.5 text-sm text-black hover:border-black"
+                  >
+                    Back to Home
+                  </Link>
+                </div>
+              }
+            />
           </Routes>
         </main>
       </div>

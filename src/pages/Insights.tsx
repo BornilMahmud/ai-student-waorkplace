@@ -50,7 +50,16 @@ export default function Insights() {
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);
       }
-      const data = (await response.json()) as InsightsResponse;
+      const contentType = response.headers.get('content-type') ?? '';
+      if (!contentType.includes('application/json')) {
+        throw new Error('Invalid JSON response from server.');
+      }
+      let data: InsightsResponse;
+      try {
+        data = (await response.json()) as InsightsResponse;
+      } catch {
+        throw new Error('Invalid JSON response from server.');
+      }
       setResult(data);
       const role = getRole();
       logAudit({

@@ -34,7 +34,7 @@ function hasStorage(): boolean {
   return typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
 }
 
-function readJson<T>(key: string, fallback: T): T {
+function readArray<T>(key: string, fallback: T[]): T[] {
   if (!hasStorage()) return clone(fallback);
   try {
     const raw = window.localStorage.getItem(key);
@@ -42,8 +42,14 @@ function readJson<T>(key: string, fallback: T): T {
       window.localStorage.setItem(key, JSON.stringify(fallback));
       return clone(fallback);
     }
-    return JSON.parse(raw) as T;
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      window.localStorage.setItem(key, JSON.stringify(fallback));
+      return clone(fallback);
+    }
+    return parsed as T[];
   } catch {
+    window.localStorage.setItem(key, JSON.stringify(fallback));
     return clone(fallback);
   }
 }
@@ -102,8 +108,9 @@ export function setRole(role: Role): void {
       entityId: role,
       summary: `Switched active role from ${prev} to ${role}`,
     });
+  } else {
+    notifyChange();
   }
-  notifyChange();
 }
 
 export function getPrograms(): Program[] {
@@ -123,7 +130,7 @@ export function getOutcomes(): GraduateOutcome[] {
 }
 
 export function getRequests(): AlignmentRequest[] {
-  return readJson<AlignmentRequest[]>(STORAGE_KEYS.requests, SEED_REQUESTS);
+  return readArray<AlignmentRequest>(STORAGE_KEYS.requests, SEED_REQUESTS);
 }
 
 export function getRequestById(id: string): AlignmentRequest | undefined {
@@ -131,12 +138,12 @@ export function getRequestById(id: string): AlignmentRequest | undefined {
 }
 
 export function getAuditLog(): AuditEntry[] {
-  const entries = readJson<AuditEntry[]>(STORAGE_KEYS.audit, SEED_AUDIT_LOG);
+  const entries = readArray<AuditEntry>(STORAGE_KEYS.audit, SEED_AUDIT_LOG);
   return [...entries].sort((a, b) => b.timestamp.localeCompare(a.timestamp));
 }
 
 export function logAudit(entry: Omit<AuditEntry, 'id' | 'timestamp'>): AuditEntry {
-  const existing = readJson<AuditEntry[]>(STORAGE_KEYS.audit, SEED_AUDIT_LOG);
+  const existing = readArray<AuditEntry>(STORAGE_KEYS.audit, SEED_AUDIT_LOG);
   const fullEntry: AuditEntry = {
     ...entry,
     id: nextId('aud'),
@@ -198,7 +205,6 @@ export function createRequest(input: {
     entityId: id,
     summary: `Created alignment request: ${title}`,
   });
-  notifyChange();
   return created;
 }
 
@@ -215,6 +221,11 @@ export function attachAiSuggestion(
 
   const now = new Date().toISOString();
   const current = requests[idx];
+  if (current.status !== 'Draft' && current.status !== 'AI Suggested') {
+    throw new Error(
+      `Cannot attach AI suggestion when request status is ${current.status}. Only Draft or AI Suggested requests may be updated.`
+    );
+  }
   const updated: AlignmentRequest = {
     ...current,
     status: 'AI Suggested',
@@ -243,7 +254,6 @@ export function attachAiSuggestion(
     entityId: id,
     summary: `Attached ${suggestion.mode} AI suggestion to ${id} (awaiting User confirmation)`,
   });
-  notifyChange();
   return updated;
 }
 
@@ -293,7 +303,6 @@ export function confirmRequest(id: string, note?: string): AlignmentRequest {
     entityId: id,
     summary: `Confirmed ${id}: ${trimmedNote}`,
   });
-  notifyChange();
   return updated;
 }
 
@@ -352,7 +361,6 @@ export function providerDecision(
     entityId: id,
     summary: `${decision} ${id}: ${trimmedNote}`,
   });
-  notifyChange();
   return updated;
 }
 
@@ -402,7 +410,6 @@ export function adminOverrideStatus(
     entityId: id,
     summary: `Overrode ${id} from ${current.status} to ${nextStatus}: ${trimmedNote}`,
   });
-  notifyChange();
   return updated;
 }
 
@@ -437,7 +444,6 @@ export function resetSeedData(): void {
     entityId: 'localStorage',
     summary: 'Reset localStorage state to initial seed dataset',
   });
-  notifyChange();
 }
 
 export function getStorageStats(): {
@@ -449,10 +455,11 @@ export function getStorageStats(): {
   let keys = 0;
   let approxBytes = 0;
   if (hasStorage()) {
-    keys = window.localStorage.length;
-    for (let i = 0; i < keys; i += 1) {
+    for (let i = 0; i < window.localStorage.length; i += 1) {
       const k = window.localStorage.key(i) ?? '';
+      if (!k.startsWith('zlt_')) continue;
       const v = window.localStorage.getItem(k) ?? '';
+      keys += 1;
       approxBytes += (k.length + v.length) * 2;
     }
   }

@@ -13,6 +13,13 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const port = Number(process.env.PORT) || 3001;
 
+function safeBody(body: unknown): Record<string, unknown> {
+  if (body && typeof body === 'object' && !Array.isArray(body)) {
+    return body as Record<string, unknown>;
+  }
+  return {};
+}
+
 app.use(cors());
 app.use(express.json({ limit: '1mb' }));
 
@@ -29,46 +36,42 @@ app.get('/api/health', (_req, res) => {
 
 app.post('/api/ai/planner', async (req, res) => {
   try {
-    const result = await runPlanner(req.body ?? {});
+    const result = await runPlanner(safeBody(req.body));
     res.json(result);
-  } catch (err) {
-    res.status(500).json({
-      error: err instanceof Error ? err.message : 'Planner failed',
-    });
+  } catch {
+    res.status(500).json({ error: 'Planner failed' });
   }
 });
 
 app.post('/api/ai/assistant', async (req, res) => {
   try {
-    const result = await runAssistant(req.body ?? {});
+    const result = await runAssistant(safeBody(req.body));
     res.json(result);
-  } catch (err) {
-    res.status(500).json({
-      error: err instanceof Error ? err.message : 'Assistant failed',
-    });
+  } catch {
+    res.status(500).json({ error: 'Assistant failed' });
   }
 });
 
 app.post('/api/ai/insights', async (req, res) => {
   try {
-    const result = await runInsights(req.body ?? {});
+    const result = await runInsights(safeBody(req.body));
     res.json(result);
-  } catch (err) {
-    res.status(500).json({
-      error: err instanceof Error ? err.message : 'Insights failed',
-    });
+  } catch {
+    res.status(500).json({ error: 'Insights failed' });
   }
 });
 
 app.post('/api/ai/suggest', async (req, res) => {
   try {
-    const result = await runSuggest(req.body ?? {});
+    const result = await runSuggest(safeBody(req.body));
     res.json(result);
-  } catch (err) {
-    res.status(500).json({
-      error: err instanceof Error ? err.message : 'Suggest failed',
-    });
+  } catch {
+    res.status(500).json({ error: 'Suggest failed' });
   }
+});
+
+app.use('/api', (_req, res) => {
+  res.status(404).json({ error: 'Not found' });
 });
 
 const distDir = path.resolve(__dirname, '../dist');
@@ -83,6 +86,29 @@ if (fs.existsSync(distDir)) {
     }
   });
 }
+
+app.use(
+  (
+    err: unknown,
+    _req: express.Request,
+    res: express.Response,
+    next: express.NextFunction
+  ) => {
+    if (res.headersSent) {
+      next(err);
+      return;
+    }
+    if (
+      err instanceof SyntaxError &&
+      'status' in err &&
+      (err as { status?: number }).status === 400
+    ) {
+      res.status(400).json({ error: 'Invalid JSON body' });
+      return;
+    }
+    res.status(500).json({ error: 'Internal server error' });
+  }
+);
 
 app.listen(port, () => {
   const { apiKey, model } = getGeminiConfig();

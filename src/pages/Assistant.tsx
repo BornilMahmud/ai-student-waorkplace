@@ -34,7 +34,16 @@ export default function Assistant() {
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);
       }
-      const data = (await response.json()) as AssistantResponse;
+      const contentType = response.headers.get('content-type') ?? '';
+      if (!contentType.includes('application/json')) {
+        throw new Error('Invalid JSON response from server.');
+      }
+      let data: AssistantResponse;
+      try {
+        data = (await response.json()) as AssistantResponse;
+      } catch {
+        throw new Error('Invalid JSON response from server.');
+      }
       setResult(data);
       const role = getRole();
       logAudit({

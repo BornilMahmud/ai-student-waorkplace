@@ -25,10 +25,12 @@ export default function Audit() {
   useEffect(() => {
     const refresh = () => setEntries(getAuditLog());
     window.addEventListener('storage', refresh);
-    window.addEventListener('rolechange', refresh);
+    window.addEventListener('zlt-role-change', refresh);
+    window.addEventListener('zlt-data-change', refresh);
     return () => {
       window.removeEventListener('storage', refresh);
-      window.removeEventListener('rolechange', refresh);
+      window.removeEventListener('zlt-role-change', refresh);
+      window.removeEventListener('zlt-data-change', refresh);
     };
   }, []);
 
